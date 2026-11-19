@@ -1,0 +1,34 @@
+# MongoDB for local development and tests: `npm run db:up`.
+# A single-node replica set, because the API uses transactions
+# (helper/withTransaction.js) and MongoDB only allows them on a replica set.
+# Production uses MongoDB Atlas instead: only MONGODB_URI changes.
+name: disasterwatch
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: disasterwatch-mongo
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    # No auth on this local database, so it listens on this machine only.
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    # Also starts the replica set the first time (rs.initiate), then reports
+    # healthy only once this node can take writes. `docker compose up --wait`
+    # waits for that.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

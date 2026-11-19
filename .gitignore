@@ -1,0 +1,9 @@
+node_modules
+.env
+.env.*
+!.env.example
+keys/
+logs/
+src/logs/
+coverage/
+*.log
