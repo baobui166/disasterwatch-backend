@@ -1,31 +1,35 @@
 # DisasterWatch — Backend
 
-REST API cho DisasterWatch. Hiện là khung sườn: đăng ký, đăng nhập, phiên làm việc và một route mẫu `GET /api/v1/users/me`. Nghiệp vụ DisasterWatch sẽ được thêm dần theo từng module.
+REST API cho DisasterWatch. Hiện là khung sườn: đăng ký, đăng nhập, phiên làm việc và một route mẫu `GET /api/v1/auth/me`. Nghiệp vụ DisasterWatch sẽ được thêm dần theo từng module. Đặc tả của cả dự án nằm ở `project-spec.md` (thư mục gốc dự án).
 
 ## Công nghệ
 
 | Mảng | Công cụ |
 | --- | --- |
-| Runtime | Node.js (CommonJS), Express 5 |
+| Runtime | Node.js, TypeScript (`strict`, ES modules), Express 5 |
 | Cơ sở dữ liệu | MongoDB với Mongoose 9 (transaction cần replica set) |
 | Đăng nhập | jsonwebtoken (RS256), bcrypt + pepper, cookie-parser |
 | Kiểm tra dữ liệu vào | zod |
 | Bảo mật | helmet, cors, express-rate-limit, lọc toán tử Mongo trong body |
 | Log | winston, morgan |
-| Test | bộ test có sẵn của Node (`node --test`) |
+| Test | Vitest + Supertest |
 
 ## Cài đặt và chạy
 
-Cần **Node.js 20.19 trở lên** (khuyên dùng 22 LTS) và **Docker Desktop**.
+Cần **Node.js 22.12 trở lên** (khuyên dùng 24 LTS) và **Docker Desktop**.
 
 ```bash
 npm install
 cp .env.example .env   # rồi điền PASSWORD_PEPPER (MONGODB_URI đã trỏ sẵn vào Docker)
 npm run db:up          # bật MongoDB trong Docker
-npm run dev            # chạy và tự khởi động lại khi sửa code
-npm start              # chạy bình thường
+npm run dev            # chạy thẳng file .ts (tsx), tự khởi động lại khi sửa code
 npm test               # chạy test
+npm run typecheck      # kiểm tra kiểu TypeScript, không build
+npm run build          # biên dịch src/ ra dist/ (JavaScript)
+npm start              # chạy bản đã build: node dist/server.js
 ```
+
+`npm start` chạy code trong `dist/`, nên phải `npm run build` trước. Production cũng làm như vậy.
 
 ### Cơ sở dữ liệu: Docker khi phát triển, Atlas khi lên production
 
@@ -78,11 +82,11 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | Method | Đường dẫn | Cần đăng nhập | Ghi chú |
 | --- | --- | --- | --- |
 | GET | `/health` | | Trả `{status: "ok"}`. Không ghi log, không tính giới hạn. |
-| POST | `/auth/signup` | | `{name, email, password, phone?}`. Mật khẩu ≥ 8 ký tự, có chữ thường, chữ hoa, số, ký hiệu, không chứa email. |
-| POST | `/auth/signin` | | `{email, password, remember?}`. Không có `remember` thì cookie mất khi đóng trình duyệt. |
+| POST | `/auth/register` | | `{name, email, password, phone?}`. Mật khẩu ≥ 8 ký tự, có chữ thường, chữ hoa, số, ký hiệu, không chứa email. |
+| POST | `/auth/login` | | `{email, password, remember?}`. Không có `remember` thì cookie mất khi đóng trình duyệt. |
 | POST | `/auth/refresh-token` | | Cần header `x-client-id` và cookie `refreshToken`. Dùng lại refresh token cũ sẽ huỷ cả phiên. |
 | POST | `/auth/logout` | có | |
-| GET | `/users/me` | có | Thông tin người dùng hiện tại. |
+| GET | `/auth/me` | có | Thông tin người dùng hiện tại. |
 
 **Route cần đăng nhập** đòi header `x-client-id: <userId>` cùng access token trong cookie `accessToken` (hoặc `Authorization: Bearer <token>` cho Postman). Token chỉ đi trong cookie httpOnly, body không bao giờ chứa token.
 
@@ -91,9 +95,10 @@ Phản hồi thành công: `{ message, status, metadata }`. Phản hồi lỗi: 
 ## Cấu trúc thư mục
 
 ```
-server.js                 nạp .env, mở kết nối DB, đăng ký model, chạy HTTP
+scripts/vitest.mjs        chạy Vitest (sửa lỗi ổ đĩa "c:" viết thường trên Windows, xem chú thích trong file)
 src/
-  app.js                  middleware chung, gắn /api/v1, bộ xử lý lỗi tập trung
+  server.ts               điểm vào: nạp .env (phải là import đầu tiên), mở kết nối DB, đăng ký model, chạy HTTP
+  app.ts                  middleware chung, gắn /api/v1, bộ xử lý lỗi tập trung
   authentication/         ký và kiểm tra JWT, middleware `authentication`
   config/                 đọc cấu hình đăng nhập từ env
   controllers/            nhận req, gọi service, trả SuccessResponse
@@ -102,33 +107,38 @@ src/
   helper/                 asyncHandler, withTransaction, cookie, kiểm tra ObjectId
   logger/                 logger winston
   middlewares/            validate (zod), sanitize, rate limit
-  model/                  schema Mongoose; index.js đăng ký tất cả
+  model/                  schema Mongoose; index.ts đăng ký tất cả
   repositories/           truy vấn DB
-  routes/                 khai báo route; index.js gắn từng nhóm
+  routes/                 khai báo route; index.ts gắn từng nhóm
   services/               nghiệp vụ
   testing/                tiện ích cho test dùng DB thật
+  types/                  khai báo thêm cho Express (`req.user`, `req.keyStore`)
   utils/                  mã và câu trạng thái HTTP
   validations/            schema zod cho từng route
+dist/                     kết quả `npm run build` (không commit)
 ```
 
 Luồng một request: `routes → (middleware) → controllers → services → repositories → model`.
+
+**Quy ước:**
+- Import nội bộ ghi đuôi `.ts`, ví dụ `import x from "./x.ts"`. Khi build, `tsc` tự đổi thành `.js`.
+- Repository và service xuất ra **một object mặc định** (`export default { findById, create }`), và nơi dùng gọi `repo.findById(...)`. Lý do: test cần thay một hàm bằng `vi.spyOn(repo, "findById")`, mà export riêng lẻ của ES module thì không thay được.
 
 ## Thêm một module mới
 
 Ví dụ module `report` (báo cáo sự cố):
 
-1. **Model** `src/model/report.model.js`: schema Mongoose, rồi thêm `require("./report.model")` vào `src/model/index.js`.
-2. **Repository** `src/repositories/report.repository.js`: các hàm truy vấn (`findById`, `create`...). Chỉ tầng này chạm vào model.
-3. **Service** `src/services/report.service.js`: nghiệp vụ. Ném lỗi bằng các lớp trong `core/error.response.js`, ví dụ `throw new NotFoundError("Report not found")`. Lỗi mà client cần phân biệt thì thêm mã vào `core/error.codes.js` và gắn bằng `.withCode(...)`. Nhiều lần ghi cần đi cùng nhau thì bọc trong `withTransaction`.
-4. **Validation** `src/validations/report.validation.js`: schema zod theo dạng `{ body, params, query }`.
-5. **Controller** `src/controllers/report.controller.js`: lấy dữ liệu từ `req` (`req.user.userId`, `req.body`, `req.validatedQuery`), gọi service, trả `new OK({...}).send(res)` hoặc `new CREATED({...}).send(res)`.
-6. **Route** `src/routes/report.route.js`: theo mẫu `user.route.js`:
-   ```js
-   router.use(authentication, apiUserLimiter);
-   router.post("/", validate(reportValidation.create), asyncHandler(reportController.create));
+1. **Model** `src/model/report.model.ts`: schema Mongoose, xuất `export type ReportDoc = InferSchemaType<typeof reportSchema> & { _id: Types.ObjectId }`, rồi thêm `import "./report.model.ts"` vào `src/model/index.ts`.
+2. **Repository** `src/repositories/report.repository.ts`: các hàm truy vấn (`findById`, `create`...) dùng `.lean<ReportDoc>().exec()`, xuất `export default { ... }`. Chỉ tầng này chạm vào model.
+3. **Service** `src/services/report.service.ts`: nghiệp vụ, xuất `export default { ... }`. Ném lỗi bằng các lớp trong `core/error.response.ts`, ví dụ `throw new NotFoundError("Report not found")`. Lỗi mà client cần phân biệt thì thêm mã vào `core/error.codes.ts` và gắn bằng `.withCode(...)`. Nhiều lần ghi cần đi cùng nhau thì bọc trong `withTransaction`.
+4. **Validation** `src/validations/report.validation.ts`: schema zod theo dạng `{ body, params, query }`, kèm `export type CreateReportInput = z.infer<typeof create.body>` để service dùng làm kiểu.
+5. **Controller** `src/controllers/report.controller.ts`: lấy dữ liệu từ `req` (`req.user!.userId`, `req.body`, `req.validatedQuery`), gọi service, trả `new OK({...}).send(res)` hoặc `new CREATED({...}).send(res)`.
+6. **Route** `src/routes/report.route.ts`: theo mẫu `auth.route.ts`. Gắn `authentication` và `apiUserLimiter` cho từng route cần đăng nhập, không dùng `router.use`, để đường dẫn không tồn tại vẫn trả 404:
+   ```ts
+   router.post("/", authentication, apiUserLimiter, validate(reportValidation.create), asyncHandler(reportController.create));
    ```
-   rồi gắn vào `src/routes/index.js`: `router.use("/reports", require("./report.route"));`
-7. **Test** đặt cạnh file được test, tên `*.test.js`. Test cần DB thật dùng `src/testing/db.js` và bỏ qua khi thiếu `TEST_MONGODB_URI`.
+   rồi gắn vào `src/routes/index.ts`: `router.use("/reports", reportRouter);`
+7. **Test** đặt cạnh file được test, tên `*.test.ts`, viết bằng Vitest. Test gọi API thì dùng Supertest với `app` (xem `routes/auth.route.test.ts`). Test cần DB thật dùng `src/testing/db.ts` và bỏ qua khi thiếu `TEST_MONGODB_URI`.
 
 ## Test
 
