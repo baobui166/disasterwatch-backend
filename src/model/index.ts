@@ -4,3 +4,5 @@
 // on a model nothing has required yet throws MissingSchemaError.
 import "./user.model.ts";
 import "./keyToken.model.ts";
+import "./disasterEvent.model.ts";
+import "./syncStatus.model.ts";
