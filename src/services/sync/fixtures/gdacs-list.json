@@ -1,0 +1,355 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "bbox": [
+    141.5,
+    29.4,
+    141.5,
+    29.4
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     141.5,
+     29.4
+    ]
+   },
+   "properties": {
+    "eventtype": "TC",
+    "eventid": 1001343,
+    "episodeid": 52,
+    "eventname": "IN-FA-26",
+    "glide": "",
+    "name": "Tropical Cyclone IN-FA-26",
+    "description": "Tropical Cyclone IN-FA-26",
+    "htmldescription": "Green Tropical Cyclone IN-FA-26 in Japan, Marshall Islands from: 25 Oct 2026  to: 05 Nov 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001343&episodeid=52",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1001343&episodeid=52&eventtype=TC",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001343"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 1.0,
+    "istemporary": "false",
+    "iscurrent": "false",
+    "country": "Japan, Marshall Islands",
+    "fromdate": "2026-10-25T06:00:00",
+    "todate": "2026-11-05T06:00:00",
+    "datemodified": "2026-11-05T08:06:09",
+    "iso3": "MHL",
+    "source": "JTWC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "countryonland": "",
+    "affectedcountries": [
+     {
+      "iso2": "JP",
+      "iso3": "JPN",
+      "countryname": "Japan"
+     }
+    ],
+    "severitydata": {
+     "severity": 240.7392,
+     "severitytext": "Tropical Storm (maximum wind speed of 241 km/h)",
+     "severityunit": "km/h"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    97.0253,
+    4.3685,
+    97.0253,
+    4.3685
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     97.0253,
+     4.3685
+    ]
+   },
+   "properties": {
+    "eventtype": "FL",
+    "eventid": 1104253,
+    "episodeid": 6,
+    "eventname": "",
+    "glide": "",
+    "name": "Flood in Indonesia",
+    "description": "Flood in Indonesia",
+    "htmldescription": "Green Flood in Indonesia from: 24 Oct 2026 01 to: 20 Nov 2026 01.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104253&episodeid=6",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1104253&episodeid=6&eventtype=FL",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=FL&eventid=1104253"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.5,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Indonesia",
+    "fromdate": "2026-10-24T01:00:00",
+    "todate": "2026-11-20T01:00:00",
+    "datemodified": "2026-11-19T23:09:33",
+    "iso3": "IDN",
+    "source": "GLOFAS",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "ID",
+      "iso3": "IDN",
+      "countryname": "Indonesia"
+     }
+    ],
+    "severitydata": {
+     "severity": 0.0,
+     "severitytext": "Magnitude 0 ",
+     "severityunit": ""
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    24.4639,
+    -21.8609,
+    24.4639,
+    -21.8609
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     24.4639,
+     -21.8609
+    ]
+   },
+   "properties": {
+    "eventtype": "WF",
+    "eventid": 1033972,
+    "episodeid": 1,
+    "eventname": "",
+    "glide": "",
+    "name": "Forest fires in Botswana",
+    "description": "Forest fires in Botswana",
+    "htmldescription": "Green Forest fires in Botswana from: 17 Nov 2026 to: 19 Nov 2026.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/WF.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/WF.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=WF&eventid=1033972&episodeid=1",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1033972&episodeid=1&eventtype=WF",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=WF&eventid=1033972"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.5,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Botswana",
+    "fromdate": "2026-11-17T00:00:00",
+    "todate": "2026-11-19T00:00:00",
+    "datemodified": "2026-11-20T00:03:29",
+    "iso3": "BWA",
+    "source": "GWIS",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "BW",
+      "iso3": "BWA",
+      "countryname": "Botswana"
+     }
+    ],
+    "severitydata": {
+     "severity": 5220.0,
+     "severitytext": "Green impact for forestfire in 5220 ha",
+     "severityunit": "ha"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    171.2326,
+    -24.6996,
+    171.2326,
+    -24.6996
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     171.2326,
+     -24.6996
+    ]
+   },
+   "properties": {
+    "eventtype": "EQ",
+    "eventid": 1578280,
+    "episodeid": 1747643,
+    "eventname": "",
+    "glide": "",
+    "name": "Earthquake in Southeast Of Loyalty Islands",
+    "description": "Earthquake in Southeast Of Loyalty Islands",
+    "htmldescription": "Green M 5.6 Earthquake in Southeast Of Loyalty Islands at: 20 Nov 2026 00:49:14.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/EQ.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/EQ.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=EQ&eventid=1578280&episodeid=1747643",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1578280&episodeid=1747643&eventtype=EQ",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=EQ&eventid=1578280"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.0,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Southeast Of Loyalty Islands",
+    "fromdate": "2026-11-20T00:49:14",
+    "todate": "2026-11-20T00:49:14",
+    "datemodified": "2026-11-20T01:34:23",
+    "iso3": "",
+    "source": "NEIC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [],
+    "severitydata": {
+     "severity": 5.6,
+     "severitytext": "Magnitude 5.6M, Depth:10km",
+     "severityunit": "M"
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    97.0253,
+    4.3685,
+    97.0253,
+    4.3685
+   ],
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     97.0253,
+     4.3685
+    ]
+   },
+   "properties": {
+    "eventtype": "FL",
+    "eventid": 9000001,
+    "episodeid": 6,
+    "eventname": "",
+    "glide": "",
+    "name": "Flood in Indonesia",
+    "description": "Flood in Indonesia",
+    "htmldescription": "Green Flood in Indonesia from: 24 Oct 2026 01 to: 20 Nov 2026 01.",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104253&episodeid=6",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1104253&episodeid=6&eventtype=FL",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=FL&eventid=1104253"
+    },
+    "alertlevel": "",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 0.5,
+    "istemporary": "false",
+    "iscurrent": "true",
+    "country": "Indonesia",
+    "fromdate": "2026-10-24T01:00:00",
+    "todate": "2026-11-20T01:00:00",
+    "datemodified": "2026-11-19T23:09:33",
+    "iso3": "IDN",
+    "source": "GLOFAS",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "affectedcountries": [
+     {
+      "iso2": "ID",
+      "iso3": "IDN",
+      "countryname": "Indonesia"
+     }
+    ],
+    "severitydata": {
+     "severity": 0.0,
+     "severitytext": "Magnitude 0 ",
+     "severityunit": ""
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "bbox": [
+    141.5,
+    29.4,
+    141.5,
+    29.4
+   ],
+   "geometry": null,
+   "properties": {
+    "eventtype": "TC",
+    "eventid": 9000002,
+    "episodeid": 52,
+    "eventname": "IN-FA-26",
+    "glide": "",
+    "name": "Tropical Cyclone IN-FA-26",
+    "description": "Tropical Cyclone IN-FA-26",
+    "htmldescription": "Green Tropical Cyclone IN-FA-26 in Japan, Marshall Islands from: 25 Oct 2026  to: 05 Nov 2026 .",
+    "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png",
+    "url": {
+     "geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001343&episodeid=52",
+     "report": "https://www.gdacs.org/report.aspx?eventid=1001343&episodeid=52&eventtype=TC",
+     "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001343"
+    },
+    "alertlevel": "Green",
+    "alertscore": 1,
+    "episodealertlevel": "Green",
+    "episodealertscore": 1.0,
+    "istemporary": "false",
+    "iscurrent": "false",
+    "country": "Japan, Marshall Islands",
+    "fromdate": "2026-10-25T06:00:00",
+    "todate": "2026-11-05T06:00:00",
+    "datemodified": "2026-11-05T08:06:09",
+    "iso3": "MHL",
+    "source": "JTWC",
+    "sourceid": "",
+    "polygonlabel": "Centroid",
+    "Class": "Point_Centroid",
+    "countryonland": "",
+    "affectedcountries": [
+     {
+      "iso2": "JP",
+      "iso3": "JPN",
+      "countryname": "Japan"
+     }
+    ],
+    "severitydata": {
+     "severity": 240.7392,
+     "severitytext": "Tropical Storm (maximum wind speed of 241 km/h)",
+     "severityunit": "km/h"
+    }
+   }
+  }
+ ]
+}
