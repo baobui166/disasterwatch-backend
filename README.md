@@ -116,6 +116,19 @@ Ba route `/events` trả header `Cache-Control: public, max-age=60` và không c
 
 Phản hồi thành công: `{ message, status, metadata }`. Phản hồi lỗi: `{ status, message, code, details }`.
 
+### Realtime (Socket.IO)
+
+Socket.IO chạy chung cổng với API (`src/realtime/socket.ts`), cùng danh sách `ALLOWED_ORIGINS`.
+
+- **Kết nối:**
+  - Khách kết nối không cần gì và chỉ vào room `public`.
+  - Người đã đăng nhập gửi `auth: { userId }` (chính là giá trị của `x-client-id`) và cookie `accessToken`. Server kiểm tra phiên giống hệt route cần đăng nhập (`verifySession`), rồi cho vào thêm `user:{id}`; admin vào thêm `admin`.
+  - Phiên không hợp lệ (thiếu hoặc sai token, token của người khác, tài khoản bị khoá) thì kết nối bị từ chối với `connect_error` `"unauthorized"`. Client làm mới phiên rồi kết nối lại.
+- **Hết hạn token:** server tự ngắt socket đúng lúc access token hết hạn. Client làm mới phiên rồi kết nối lại, nên đổi vai trò hay khoá tài khoản có hiệu lực trên socket chậm nhất sau một vòng đời access token (`ACCESS_TOKEN_EXPIRES_IN`, mặc định 2 giờ).
+- **Sự kiện server gửi:**
+  - `event:new` và `event:updated` gửi tới room `public`. Mỗi lần đồng bộ gửi một mảng sự kiện, cùng dạng với `GET /events`. Sự kiện đồng bộ lại mà không đổi gì thì không gửi.
+  - Room `admin` và `user:{id}` chưa có sự kiện nào; `request:*` sẽ đến cùng yêu cầu hỗ trợ (module C).
+
 ## Cấu trúc thư mục
 
 ```

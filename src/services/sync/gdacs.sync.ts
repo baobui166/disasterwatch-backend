@@ -1,5 +1,6 @@
 import { GDACS_MAX_PAGES, WINDOW_DAYS } from "../../config/sync.config.ts";
 import myLogger from "../../logger/myLogger.log.ts";
+import { publishEvents } from "../../realtime/socket.ts";
 import eventRepo from "../../repositories/disasterEvent.repository.ts";
 import { buildGdacsListUrl, GDACS_PAGE_SIZE, type GdacsItem, parseGdacsList, parseGdacsZones } from "./gdacs.adapter.ts";
 import { fetchJson, HttpStatusError } from "./http.ts";
@@ -52,7 +53,7 @@ export async function syncGdacs(now: Date = new Date()): Promise<number> {
     const { items, rawCount } = parseGdacsList(json);
     await attachZones(items);
     const events = items.map((i) => i.event);
-    await eventRepo.upsertMany(events, now);
+    publishEvents(await eventRepo.upsertMany(events, now));
     stored += events.length;
 
     if (rawCount < GDACS_PAGE_SIZE) break;

@@ -73,20 +73,27 @@ export const createTokenPair = (
   return { accessToken, refreshToken };
 };
 
-// Verifies the caller's access token and attaches the result to the request.
-// Steps:
-//  1. Read the caller's user id from the x-client-id header.
+// A verified session: who the caller is now, and when their access token ends.
+export interface Session {
+  user: NonNullable<Express.Request["user"]>;
+  keyStore: NonNullable<Express.Request["keyStore"]>;
+  expiresAt?: Date;
+}
+
+// Checks a session that claims to be `userId` and carries `accessToken`.
+// Used by the HTTP middleware below and by the realtime socket. Steps:
+//  1. Check the claimed user id.
 //  2. Look up that user's stored key pair (keyStore) -- this is what the
 //     access token must have been signed with to be considered valid.
-//  3. Read the access token from the cookie (or Authorization).
-//  4. Verify the token against keyStore.publicKey and cross-check that
-//     the token's userId matches the header (so a token issued for account A
-//     can't be replayed with account B's id).
-//  5. Re-check the account's current state in the DB (blocked), since
+//  3. Verify the token against keyStore.publicKey and cross-check that
+//     the token's userId matches the claimed one (so a token issued for
+//     account A can't be replayed with account B's id).
+//  4. Re-check the account's current state in the DB (banned, role), since
 //     the token itself can't reflect changes made after it was issued.
-//  6. Attach req.keyStore and req.user, and continue.
-export const authentication = asyncHandler(async (req, res, next) => {
-  const userId = req.headers[HEADER.CLIENT_ID];
+export async function verifySession(
+  userId: unknown,
+  accessToken: string | null | undefined,
+): Promise<Session> {
   if (!isObjectId(userId)) {
     throw new AuthFailureError(`Missing or invalid ${HEADER.CLIENT_ID} header`);
   }
@@ -96,14 +103,9 @@ export const authentication = asyncHandler(async (req, res, next) => {
     throw new NotFoundError("Session not found. Please log in again");
   }
 
-  // Cookie first (browser); the Authorization header still works for
-  // non-browser clients such as Postman.
-  const accessToken =
-    req.cookies?.[ACCESS_TOKEN_COOKIE] ||
-    getBearerToken(req.headers.authorization);
   if (!accessToken) throw new AuthFailureError("Missing access token");
 
-  let decoded: TokenPayload;
+  let decoded: JwtPayload & TokenPayload;
   try {
     // Restricting to RS256 blocks the classic "algorithm confusion" JWT
     // attack, where a forged token declares alg:"HS256" and gets verified
@@ -122,16 +124,32 @@ export const authentication = asyncHandler(async (req, res, next) => {
     throw new AuthFailureError("Invalid or expired access token");
   }
 
-  const user = await userModel.findById(decoded.userId).select("user_status").lean();
+  const user = await userModel.findById(decoded.userId).select("isBanned role").lean();
   if (!user) throw new AuthFailureError("Account not found");
-  if (user.user_status === "blocked") {
+  if (user.isBanned) {
     throw new ForbiddenError(
       "Your account has been blocked. Please contact support.",
     );
   }
 
+  return {
+    keyStore,
+    // The role comes from the database, like the ban: a change applies at once.
+    user: { userId: decoded.userId, remember: decoded.remember, role: user.role },
+    expiresAt: decoded.exp === undefined ? undefined : new Date(decoded.exp * 1000),
+  };
+}
+
+// Verifies the caller's access token and attaches the result to the request:
+// the user id comes from the x-client-id header, the token from the cookie
+// (browser) or the Authorization header (non-browser clients such as Postman).
+export const authentication = asyncHandler(async (req, res, next) => {
+  const { user, keyStore } = await verifySession(
+    req.headers[HEADER.CLIENT_ID],
+    req.cookies?.[ACCESS_TOKEN_COOKIE] || getBearerToken(req.headers.authorization),
+  );
   req.keyStore = keyStore;
-  req.user = decoded;
+  req.user = user;
   return next();
 });
 

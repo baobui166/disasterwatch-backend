@@ -1,3 +1,4 @@
+import { publishEvents } from "../../realtime/socket.ts";
 import eventRepo from "../../repositories/disasterEvent.repository.ts";
 import statusRepo from "../../repositories/syncStatus.repository.ts";
 import { fetchJson } from "./http.ts";
@@ -16,6 +17,6 @@ export async function syncUsgs(now: Date = new Date()): Promise<number> {
     : undefined;
 
   const events = parseUsgs(await fetchJson(buildUsgsUrl({ now, updatedAfter })));
-  await eventRepo.upsertMany(events, now);
+  publishEvents(await eventRepo.upsertMany(events, now));
   return events.length;
 }

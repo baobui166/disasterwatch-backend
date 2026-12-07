@@ -4,20 +4,22 @@ import LIMITS from "../core/limits.ts";
 const DOCUMENT_NAME = "User";
 const COLLECTION_NAME = "Users";
 
+// Who may do what (project-spec section 2): everyone who signs up is a
+// citizen; an admin is made with `npm run make-admin` (scripts/make-admin.ts).
+export const ROLES = ["citizen", "volunteer", "admin"] as const;
+export type Role = (typeof ROLES)[number];
+
+// project-spec section 8.1. `lastLoginAt` is ours: set at sign-in and sign-up
+// (not on token refresh), null = never signed in.
 const userSchema = new Schema(
   {
-    user_name: { type: String, default: "", maxlength: LIMITS.PERSON_NAME },
-    user_password: { type: String, default: "", select: false },
-    user_email: { type: String, required: true, unique: true },
-    user_phone: { type: String, default: "", maxlength: LIMITS.PHONE },
-    user_avatar: { type: String, default: "" },
-    // Set at sign-in and sign-up (not on token refresh); null = never signed in.
-    user_lastLoginAt: { type: Date, default: null },
-    user_status: {
-      type: String,
-      default: "active",
-      enum: ["active", "blocked"],
-    },
+    email: { type: String, required: true, unique: true, maxlength: LIMITS.EMAIL },
+    passwordHash: { type: String, required: true, select: false },
+    name: { type: String, default: "", maxlength: LIMITS.PERSON_NAME },
+    phone: { type: String, default: "", maxlength: LIMITS.PHONE },
+    role: { type: String, enum: ROLES, default: "citizen" },
+    isBanned: { type: Boolean, default: false },
+    lastLoginAt: { type: Date, default: null },
   },
   {
     timestamps: true,

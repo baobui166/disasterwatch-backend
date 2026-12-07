@@ -53,6 +53,27 @@ describe.skipIf(Boolean(skip))("disasterEvent repository", () => {
     expect((await DisasterEventModel.findOne().lean())?.zones).toEqual([]);
   });
 
+  test("reports new events, then only the ones the source revised", async () => {
+    const first = await repo.upsertMany([event(), event({ externalId: "FL-9", type: "flood" })], now);
+    expect(first.created.map((d) => d.externalId).sort()).toEqual(["FL-9", "TC-1"]);
+    expect(first.updated).toEqual([]);
+
+    // Fetched again as they were: nothing to tell anyone.
+    expect(await repo.upsertMany([event(), event({ externalId: "FL-9", type: "flood" })], now)).toEqual({
+      created: [],
+      updated: [],
+    });
+
+    // A newer update time, a new alert level, or new zones are revisions.
+    const later = await repo.upsertMany(
+      [event({ sourceUpdatedAt: now }), event({ externalId: "FL-9", type: "flood", alertLevel: "orange" })],
+      now,
+    );
+    expect(later.created).toEqual([]);
+    expect(later.updated.map((d) => d.externalId).sort()).toEqual(["FL-9", "TC-1"]);
+    expect((await repo.upsertMany([event({ zones: [zone] })], now)).updated).toHaveLength(1);
+  });
+
   test("findVersions returns only the ids already stored", async () => {
     await repo.upsertMany([event({ sourceVersion: "6" })], now);
     const versions = await repo.findVersions("gdacs", ["TC-1", "FL-9"]);

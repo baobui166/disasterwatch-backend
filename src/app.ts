@@ -4,6 +4,7 @@ import compression from "compression";
 import morgan from "morgan";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import { ALLOWED_ORIGINS } from "./config/cors.config.ts";
 import { sanitizeBody } from "./middlewares/sanitize.middleware.ts";
 import { apiIpErrorLimiter } from "./middlewares/rateLimiter.middleware.ts";
 import myLogger from "./logger/myLogger.log.ts";
@@ -18,11 +19,6 @@ const app = express();
 // Answers before logging and rate limiting, so a monitor pinging it never
 // fills the log or counts against anyone.
 app.get("/health", (req, res) => res.status(200).json({ status: "ok" }));
-
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
 
 // Custom morgan token: shows "success" for 2xx/3xx responses, or the error
 // message (set by the error handler below via res.locals) for 4xx/5xx.
@@ -49,7 +45,7 @@ app.use(
   cors({
     origin(origin, callback) {
       // Allow non-browser clients (curl/Postman) which send no Origin header.
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) {
         return callback(null, true);
       }
       // No CORS headers: the browser blocks it. Not an Error, which would be a

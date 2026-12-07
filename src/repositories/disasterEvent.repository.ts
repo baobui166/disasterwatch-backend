@@ -15,11 +15,43 @@ export interface EventListFilter {
   bbox?: [number, number, number, number]; // minLng, minLat, maxLng, maxLat
 }
 
+export interface EventChanges {
+  created: DisasterEventDoc[];
+  updated: DisasterEventDoc[];
+}
+
 // Inserts new events and updates known ones, matched on (source, externalId),
 // so running a sync twice never stores an event twice. Fields left undefined
 // (zones, sourceVersion) keep their stored value.
-const upsertMany = async (events: NormalizedEvent[], fetchedAt: Date): Promise<void> => {
-  if (events.length === 0) return;
+// Returns what changed for the people watching: the events that are new, and
+// those the source revised (a new update time, alert level or zones). Events
+// fetched again unchanged are in neither list.
+const upsertMany = async (events: NormalizedEvent[], fetchedAt: Date): Promise<EventChanges> => {
+  if (events.length === 0) return { created: [], updated: [] };
+  const key = (e: { source: string; externalId: string }) => `${e.source}:${e.externalId}`;
+  const matching = {
+    source: { $in: [...new Set(events.map((e) => e.source))] },
+    externalId: { $in: events.map((e) => e.externalId) },
+  };
+  const before = new Map(
+    (
+      await DisasterEventModel.find(matching)
+        .select({ source: 1, externalId: 1, sourceUpdatedAt: 1, alertLevel: 1 })
+        .lean<Pick<DisasterEventDoc, "source" | "externalId" | "sourceUpdatedAt" | "alertLevel">[]>()
+        .exec()
+    ).map((doc) => [key(doc), doc]),
+  );
+  const isNew = (e: NormalizedEvent) => !before.has(key(e));
+  const isRevised = (e: NormalizedEvent) => {
+    const old = before.get(key(e));
+    return (
+      old !== undefined &&
+      (old.sourceUpdatedAt.getTime() !== e.sourceUpdatedAt.getTime() ||
+        old.alertLevel !== e.alertLevel ||
+        e.zones !== undefined)
+    );
+  };
+
   const ops: AnyBulkWriteOperation[] = events.map((event) => {
     const set = Object.fromEntries(Object.entries(event).filter(([, value]) => value !== undefined));
     return {
@@ -34,6 +66,17 @@ const upsertMany = async (events: NormalizedEvent[], fetchedAt: Date): Promise<v
     };
   });
   await DisasterEventModel.bulkWrite(ops, { ordered: false });
+
+  const created = new Set(events.filter(isNew).map(key));
+  const changedKeys = new Set([...created, ...events.filter(isRevised).map(key)]);
+  if (changedKeys.size === 0) return { created: [], updated: [] };
+  const changed = (await DisasterEventModel.find(matching).lean<DisasterEventDoc[]>().exec()).filter(
+    (doc) => changedKeys.has(key(doc)),
+  );
+  return {
+    created: changed.filter((doc) => created.has(key(doc))),
+    updated: changed.filter((doc) => !created.has(key(doc))),
+  };
 };
 
 // The stored sourceVersion of each id that is already in the database.
