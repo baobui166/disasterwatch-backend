@@ -21,7 +21,7 @@ afterEach(() => {
 const setup = ({
   current,
   used = [],
-  user = { _id: USER, user_status: "active" },
+  user = { _id: USER, isBanned: false, role: "citizen" },
 }: {
   current: string;
   used?: string[];
@@ -79,7 +79,7 @@ test("a blocked account cannot refresh", async () => {
   const current = issue().refreshToken;
   const { update } = setup({
     current,
-    user: { _id: USER, user_status: "blocked" },
+    user: { _id: USER, isBanned: true, role: "citizen" },
   });
 
   await assert.rejects(authService.refreshToken({ userId: USER, refreshToken: current }), { status: 403 });

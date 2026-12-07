@@ -38,7 +38,7 @@ const withKeys = () =>
 
 test("a valid session passes and sets req.user and req.keyStore", async () => {
   withKeys();
-  userIs({ user_status: "active" });
+  userIs({ isBanned: false, role: "citizen" });
   const req: Partial<Request> = { headers: { "x-client-id": ID }, cookies: { accessToken: token() } };
 
   assert.equal(await run(req), undefined);
@@ -46,9 +46,18 @@ test("a valid session passes and sets req.user and req.keyStore", async () => {
   assert.equal(req.keyStore?._id, "k");
 });
 
+test("the role comes from the database, so a promotion applies at once", async () => {
+  withKeys();
+  userIs({ isBanned: false, role: "admin" });
+  const req: Partial<Request> = { headers: { "x-client-id": ID }, cookies: { accessToken: token() } };
+
+  assert.equal(await run(req), undefined);
+  assert.equal(req.user?.role, "admin");
+});
+
 test("the Authorization header works when there is no cookie", async () => {
   withKeys();
-  userIs({ user_status: "active" });
+  userIs({ isBanned: false, role: "citizen" });
   const req: Partial<Request> = { headers: { "x-client-id": ID, authorization: `Bearer ${token()}` } };
 
   assert.equal(await run(req), undefined);
@@ -72,7 +81,7 @@ test("no stored session answers 404", async () => {
 
 test("a token issued for another account is refused", async () => {
   withKeys();
-  userIs({ user_status: "active" });
+  userIs({ isBanned: false, role: "citizen" });
   const req: Partial<Request> = { headers: { "x-client-id": ID }, cookies: { accessToken: token(OTHER) } };
 
   assert.equal((await run(req))?.status, 401);
@@ -81,7 +90,7 @@ test("a token issued for another account is refused", async () => {
 
 test("a blocked account is refused at once, even with a valid session", async () => {
   withKeys();
-  userIs({ user_status: "blocked" });
+  userIs({ isBanned: true, role: "citizen" });
   const req: Partial<Request> = { headers: { "x-client-id": ID }, cookies: { accessToken: token() } };
 
   assert.equal((await run(req))?.status, 403);

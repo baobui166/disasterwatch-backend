@@ -82,7 +82,7 @@ export const createTokenPair = (
 //  4. Verify the token against keyStore.publicKey and cross-check that
 //     the token's userId matches the header (so a token issued for account A
 //     can't be replayed with account B's id).
-//  5. Re-check the account's current state in the DB (blocked), since
+//  5. Re-check the account's current state in the DB (banned, role), since
 //     the token itself can't reflect changes made after it was issued.
 //  6. Attach req.keyStore and req.user, and continue.
 export const authentication = asyncHandler(async (req, res, next) => {
@@ -122,16 +122,17 @@ export const authentication = asyncHandler(async (req, res, next) => {
     throw new AuthFailureError("Invalid or expired access token");
   }
 
-  const user = await userModel.findById(decoded.userId).select("user_status").lean();
+  const user = await userModel.findById(decoded.userId).select("isBanned role").lean();
   if (!user) throw new AuthFailureError("Account not found");
-  if (user.user_status === "blocked") {
+  if (user.isBanned) {
     throw new ForbiddenError(
       "Your account has been blocked. Please contact support.",
     );
   }
 
   req.keyStore = keyStore;
-  req.user = decoded;
+  // The role comes from the database, like the ban: a change applies at once.
+  req.user = { userId: decoded.userId, remember: decoded.remember, role: user.role };
   return next();
 });
 

@@ -6,7 +6,7 @@ import userModel from "../model/user.model.ts";
 import userRepo from "../repositories/user.repository.ts";
 import keyTokenService from "../services/keyToken.service.ts";
 
-type FakeUser = Record<string, unknown> & { _id: Types.ObjectId; user_email: string };
+type FakeUser = Record<string, unknown> & { _id: Types.ObjectId; email: string };
 type FakeSession = {
   _id: string;
   user: string;
@@ -25,16 +25,16 @@ beforeEach(() => {
   sessions = new Map();
   const withoutPassword = (u?: FakeUser) => {
     if (!u) return null;
-    const { user_password, ...rest } = u;
+    const { passwordHash, ...rest } = u;
     return rest;
   };
-  const byEmail = (email: string) => [...users.values()].find((u) => u.user_email === email);
+  const byEmail = (email: string) => [...users.values()].find((u) => u.email === email);
 
   vi.spyOn(userRepo, "findByEmail").mockImplementation(async (email) => withoutPassword(byEmail(email)) as never);
   vi.spyOn(userRepo, "findByEmailWithPassword").mockImplementation(async (email) => (byEmail(email) ?? null) as never);
   vi.spyOn(userRepo, "findById").mockImplementation(async (id) => withoutPassword(users.get(String(id))) as never);
   vi.spyOn(userRepo, "create").mockImplementation(async (payload) => {
-    const user = { user_avatar: "", user_status: "active", ...payload, _id: new Types.ObjectId() } as FakeUser;
+    const user = { role: "citizen", isBanned: false, ...payload, _id: new Types.ObjectId() } as unknown as FakeUser;
     users.set(String(user._id), user);
     return user as never;
   });
@@ -85,7 +85,9 @@ test("register → me → refresh → a reused refresh token kills the session",
   const agent = request.agent(app);
   const reg = await agent.post(`${API}/register`).send(NEW_USER);
   expect(reg.status).toBe(201);
-  expect(reg.body.metadata.user.user_email).toBe(NEW_USER.email);
+  expect(reg.body.metadata.user.email).toBe(NEW_USER.email);
+  expect(reg.body.metadata.user.role).toBe("citizen");
+  expect(reg.body.metadata.user).not.toHaveProperty("passwordHash");
   const id = reg.body.metadata.user._id;
   const oldRefresh = cookieValue(reg, "refreshToken");
   expect(oldRefresh).toBeTruthy();

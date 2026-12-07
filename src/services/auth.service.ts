@@ -39,12 +39,13 @@ const generateKeyPair = () =>
     privateKeyEncoding: { type: "pkcs1", format: "pem" },
   });
 
-const sanitizeUser = (user: Pick<UserDoc, "_id" | "user_name" | "user_email" | "user_avatar" | "user_phone">) => ({
+// What the API tells the app about an account (never the password hash).
+const sanitizeUser = (user: Pick<UserDoc, "_id" | "name" | "email" | "phone" | "role">) => ({
   _id: user._id,
-  user_name: user.user_name,
-  user_email: user.user_email,
-  user_avatar: user.user_avatar,
-  user_phone: user.user_phone,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
 });
 
 // Starts a brand new session: fresh RSA key pair + fresh refresh token,
@@ -77,14 +78,14 @@ const register = async ({ name, email, password, phone = "" }: RegisterInput) =>
 
   const hashedPassword = await hashPassword(password);
   const user = await userRepo.create({
-    user_name: name,
-    user_email: email,
-    user_password: hashedPassword,
-    user_phone: phone,
+    name,
+    email,
+    passwordHash: hashedPassword,
+    phone,
   });
 
   const tokens = await issueSession(user, { remember: true });
-  await userRepo.updateById(user._id, { user_lastLoginAt: new Date() });
+  await userRepo.updateById(user._id, { lastLoginAt: new Date() });
   return { user: sanitizeUser(user), tokens, remember: true };
 };
 
@@ -92,14 +93,14 @@ const login = async ({ email, password, remember = false }: LoginInput) => {
   const user = await userRepo.findByEmailWithPassword(email);
   if (!user) throw new AuthFailureError(INVALID_CREDENTIALS_MESSAGE);
 
-  if (!(await verifyPassword(password, user.user_password))) {
+  if (!(await verifyPassword(password, user.passwordHash))) {
     throw new AuthFailureError(INVALID_CREDENTIALS_MESSAGE);
   }
 
-  if (user.user_status === "blocked") throw new ForbiddenError(BLOCKED_MESSAGE);
+  if (user.isBanned) throw new ForbiddenError(BLOCKED_MESSAGE);
 
   const tokens = await issueSession(user, { remember });
-  await userRepo.updateById(user._id, { user_lastLoginAt: new Date() });
+  await userRepo.updateById(user._id, { lastLoginAt: new Date() });
   return { user: sanitizeUser(user), tokens, remember };
 };
 
@@ -144,7 +145,7 @@ const refreshToken = async ({
 
   const user = await userRepo.findById(userId);
   if (!user) throw new AuthFailureError("Account not found");
-  if (user.user_status === "blocked") throw new ForbiddenError(BLOCKED_MESSAGE);
+  if (user.isBanned) throw new ForbiddenError(BLOCKED_MESSAGE);
 
   const remember = decoded.remember !== false;
   const tokens = createTokenPair(

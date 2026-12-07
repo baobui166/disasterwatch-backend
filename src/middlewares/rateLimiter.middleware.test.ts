@@ -31,7 +31,7 @@ const post = (base: string, path: string, body: unknown) =>
 // Stands in for `authentication`: the test says who the caller is in a header.
 const asUser: RequestHandler = (req, res, next) => {
   const id = req.get("x-test-user");
-  if (id) req.user = { userId: id };
+  if (id) req.user = { userId: id, role: "citizen" };
   next();
 };
 
