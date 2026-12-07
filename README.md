@@ -74,6 +74,25 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `COOKIE_SAMESITE` | không | `strict` | `strict`, `lax` hoặc `none`. Dùng `none` khi frontend và backend khác site. |
 | `RATE_LIMIT_OBSERVE` | không | | `true`: chỉ ghi log "sẽ chặn", không chặn thật. |
 | `TEST_MONGODB_URI` | không | | Replica set cho test có dùng DB. Không đặt thì các test đó được bỏ qua. |
+| `SYNC_ENABLED` | không | `true` | `false` tắt đồng bộ dữ liệu thiên tai (ví dụ khi làm việc không có mạng). |
+| `USGS_SYNC_INTERVAL` | không | `2m` | Chu kỳ đồng bộ động đất từ USGS (định dạng `ms`). |
+| `GDACS_SYNC_INTERVAL` | không | `10m` | Chu kỳ đồng bộ bão, lũ, núi lửa, cháy rừng, hạn hán từ GDACS. |
+| `USGS_MIN_MAGNITUDE` | không | `4` | Độ lớn nhỏ nhất của trận động đất được lưu. |
+
+### Đồng bộ dữ liệu thiên tai
+
+Khi server chạy (`npm run dev` hoặc `npm start`) và đã kết nối được MongoDB, nó tự lấy dữ liệu về theo chu kỳ:
+
+- **USGS:** động đất từ 4.0 độ trở lên.
+- **GDACS:** bão, lũ, núi lửa, cháy rừng, hạn hán. Bỏ động đất của GDACS, vì GDACS cũng lấy chúng từ USGS.
+
+Chi tiết cách hoạt động:
+
+- **Phạm vi:** chỉ lấy sự kiện trong vùng Đông Nam Á và Tây Thái Bình Dương (kinh độ 90 → 150, vĩ độ -12 → 30), trong 30 ngày gần nhất. Vùng này đặt trong `src/config/sync.config.ts`.
+- **Ghi dữ liệu:** mỗi sự kiện được ghi theo kiểu upsert (có rồi thì cập nhật, chưa có thì thêm), nên đồng bộ chạy lặp lại không tạo bản trùng.
+- **Vùng ảnh hưởng:** với bão và lũ, server tải thêm vùng ảnh hưởng của GDACS. Bão có 3 vùng gió 60/90/120 km/h, lũ có vùng bị ảnh hưởng. Mỗi đợt cập nhật (episode) của một sự kiện chỉ tải một lần.
+- **Khi lỗi:** hai nguồn chạy độc lập. Một nguồn lỗi chỉ ghi vào trạng thái của chính nó (collection `SyncStatuses`, xem qua `GET /api/v1/events/meta/last-sync`). Một lượt chưa xong thì lượt sau của cùng nguồn đó bị bỏ qua.
+- **Code:** nằm ở `src/services/sync/`. Bộ đồng bộ chỉ được bật trong `server.ts`, nên test import `app.ts` không bao giờ gọi USGS hay GDACS.
 
 ## API
 
@@ -87,6 +106,11 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | POST | `/auth/refresh-token` | | Cần header `x-client-id` và cookie `refreshToken`. Dùng lại refresh token cũ sẽ huỷ cả phiên. |
 | POST | `/auth/logout` | có | |
 | GET | `/auth/me` | có | Thông tin người dùng hiện tại. |
+| GET | `/events` | | Sự kiện thiên tai, kèm vùng ảnh hưởng (`zones`). Query: `type` và `alertLevel` (nhiều giá trị cách nhau bằng dấu phẩy), `from`/`to` (ISO, mặc định 7 ngày gần nhất, tối đa 31 ngày), `bbox=minLng,minLat,maxLng,maxLat`. Một sự kiện khớp khi nó **có diễn ra** trong khoảng thời gian đó. Tối đa 500, kèm `truncated`. |
+| GET | `/events/:id` | | Một sự kiện. Không có thì 404 `EVENT_NOT_FOUND`. |
+| GET | `/events/meta/last-sync` | | Mỗi nguồn (`usgs`, `gdacs`): `lastSuccessAt`, `lastAttemptAt`, `ok` (lần thử gần nhất thành công). |
+
+Ba route `/events` trả header `Cache-Control: public, max-age=60` và không có giới hạn request theo IP, vì người dùng mạng di động thường dùng chung một IP.
 
 **Route cần đăng nhập** đòi header `x-client-id: <userId>` cùng access token trong cookie `accessToken` (hoặc `Authorization: Bearer <token>` cho Postman). Token chỉ đi trong cookie httpOnly, body không bao giờ chứa token.
 

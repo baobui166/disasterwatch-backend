@@ -1,0 +1,141 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "generated": 1795140888000,
+  "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-10-21&minlatitude=-12&maxlatitude=30&minlongitude=90&maxlongitude=150&minmagnitude=4",
+  "title": "USGS Earthquakes",
+  "status": 200,
+  "api": "2.8.4",
+  "count": 3
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 5.8,
+    "place": "40 km N of Ruteng, Indonesia",
+    "time": 1794976892015,
+    "updated": 1795063709025,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000tyxi",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us7000tyxi&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": 7.133,
+    "alert": "green",
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 518,
+    "net": "us",
+    "code": "7000tyxi",
+    "ids": ",us7000tyxi,usauto7000tyxi,",
+    "sources": ",us,usauto,",
+    "types": ",ground-failure,internal-moment-tensor,losspager,origin,phase-data,shakemap,",
+    "nst": 80,
+    "dmin": 3.306,
+    "rms": 1.36,
+    "gap": 50,
+    "magType": "mww",
+    "type": "earthquake",
+    "title": "M 5.8 - 40 km N of Ruteng, Indonesia"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     120.5285,
+     -8.2501,
+     10
+    ]
+   },
+   "id": "us7000tyxi"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 4.5,
+    "place": "236 km W of Tual, Indonesia",
+    "time": 1795124973219,
+    "updated": 1795140139040,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000uc3v",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000uc3v&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 312,
+    "net": "us",
+    "code": "6000uc3v",
+    "ids": ",us6000uc3v,",
+    "sources": ",us,",
+    "types": ",origin,phase-data,",
+    "nst": 47,
+    "dmin": 6.791,
+    "rms": 0.69,
+    "gap": 100,
+    "magType": "mb",
+    "type": "earthquake",
+    "title": "M 4.5 - 236 km W of Tual, Indonesia"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     130.6505,
+     -6.0263,
+     124.788
+    ]
+   },
+   "id": "us6000uc3v"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 4.9,
+    "place": "13 km WNW of Xichang, China",
+    "time": 1795113679631,
+    "updated": 1795121368040,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000uc26",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000uc26&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 369,
+    "net": "us",
+    "code": "6000uc26",
+    "ids": ",us6000uc26,",
+    "sources": ",us,",
+    "types": ",origin,phase-data,",
+    "nst": 90,
+    "dmin": 6.846,
+    "rms": 0.88,
+    "gap": 49,
+    "magType": "mb",
+    "type": "earthquake",
+    "title": "M 4.9 - 13 km WNW of Xichang, China"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     102.1326,
+     27.9346,
+     10
+    ]
+   },
+   "id": "us6000uc26"
+  }
+ ],
+ "bbox": [
+  91.6285,
+  -10.3778,
+  9.626,
+  149.9613,
+  29.9328,
+  607.007
+ ]
+}
