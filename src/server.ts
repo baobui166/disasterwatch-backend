@@ -7,12 +7,14 @@ import mongoose from "mongoose";
 import "./dbs/init.mongodb.ts";
 import "./model/index.ts";
 import app from "./app.ts";
+import { closeRealtime, initRealtime } from "./realtime/socket.ts";
 import { SYNC_ENABLED } from "./config/sync.config.ts";
 import { startSyncWhenConnected } from "./services/sync/scheduler.ts";
 
 const PORT = process.env.PORT || 5500;
 
 const server = http.createServer(app);
+initRealtime(server);
 
 server.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
@@ -26,6 +28,7 @@ const stopSync = SYNC_ENABLED
 
 const shutdown = async () => {
   (await stopSync)?.();
+  await closeRealtime();
   server.close(() => process.exit(0));
 };
 process.once("SIGTERM", () => void shutdown());

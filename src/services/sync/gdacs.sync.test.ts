@@ -45,7 +45,7 @@ const geometryCalls = () => fetchMock.mock.calls.filter(([url]) => !isList(url))
 beforeEach(() => {
   vi.restoreAllMocks();
   fetchMock.mockReset();
-  upsert = vi.spyOn(eventRepo, "upsertMany").mockResolvedValue();
+  upsert = vi.spyOn(eventRepo, "upsertMany").mockResolvedValue({ created: [], updated: [] });
   vi.spyOn(eventRepo, "findVersions").mockResolvedValue(new Map());
 });
 
