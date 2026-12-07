@@ -1,0 +1,6 @@
+{
+  // What `npm run build` compiles: everything except the tests.
+  "extends": "./tsconfig.json",
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}
