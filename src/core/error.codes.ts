@@ -6,6 +6,12 @@
 // `new NotFoundError("...").withCode(ERROR_CODES.EVENT_NOT_FOUND)`.
 const ERROR_CODES = {
   EVENT_NOT_FOUND: "EVENT_NOT_FOUND",
+  // The account already has as many open help requests as it may (details.limit).
+  OPEN_REQUESTS_LIMIT: "OPEN_REQUESTS_LIMIT",
+  // No such help request among the account's own.
+  REQUEST_NOT_FOUND: "REQUEST_NOT_FOUND",
+  // The request is no longer being handled (completed, rejected or cancelled).
+  REQUEST_NOT_OPEN: "REQUEST_NOT_OPEN",
 } as const satisfies Record<string, string>;
 
 export default ERROR_CODES;

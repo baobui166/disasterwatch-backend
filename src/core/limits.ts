@@ -5,6 +5,8 @@ const LIMITS = {
   PERSON_NAME: 50,
   EMAIL: 254,
   PHONE: 20,
+  // A help request's description (what happened, who is there).
+  DESCRIPTION: 1000,
 } as const;
 
 export default LIMITS;
