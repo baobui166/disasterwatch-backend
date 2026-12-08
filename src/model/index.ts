@@ -6,3 +6,4 @@ import "./user.model.ts";
 import "./keyToken.model.ts";
 import "./disasterEvent.model.ts";
 import "./syncStatus.model.ts";
+import "./helpRequest.model.ts";
