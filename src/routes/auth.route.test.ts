@@ -104,7 +104,7 @@ test("register → me → refresh → a reused refresh token kills the session",
     .set("Cookie", `refreshToken=${oldRefresh}`);
   expect(replay.status).toBe(403);
 
-  expect((await agent.get(`${API}/me`).set("x-client-id", id)).status).toBe(404);
+  expect((await agent.get(`${API}/me`).set("x-client-id", id)).status).toBe(401);
 });
 
 test("login → logout ends the session", async () => {
@@ -115,7 +115,7 @@ test("login → logout ends the session", async () => {
   const id = login.body.metadata.user._id;
 
   expect((await agent.post(`${API}/logout`).set("x-client-id", id)).status).toBe(200);
-  expect((await agent.get(`${API}/me`).set("x-client-id", id)).status).toBe(404);
+  expect((await agent.get(`${API}/me`).set("x-client-id", id)).status).toBe(401);
 });
 
 test("login with a wrong password is 401", async () => {
