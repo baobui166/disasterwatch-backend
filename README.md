@@ -78,6 +78,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `USGS_SYNC_INTERVAL` | không | `2m` | Chu kỳ đồng bộ động đất từ USGS (định dạng `ms`). |
 | `GDACS_SYNC_INTERVAL` | không | `10m` | Chu kỳ đồng bộ bão, lũ, núi lửa, cháy rừng, hạn hán từ GDACS. |
 | `USGS_MIN_MAGNITUDE` | không | `4` | Độ lớn nhỏ nhất của trận động đất được lưu. |
+| `MAX_OPEN_REQUESTS_PER_USER` | không | `5` | Số yêu cầu hỗ trợ đang mở tối đa của một tài khoản. |
 
 ### Đồng bộ dữ liệu thiên tai
 
@@ -109,8 +110,18 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | GET | `/events` | | Sự kiện thiên tai, kèm vùng ảnh hưởng (`zones`). Query: `type` và `alertLevel` (nhiều giá trị cách nhau bằng dấu phẩy), `from`/`to` (ISO, mặc định 7 ngày gần nhất, tối đa 31 ngày), `bbox=minLng,minLat,maxLng,maxLat`. Một sự kiện khớp khi nó **có diễn ra** trong khoảng thời gian đó. Tối đa 500, kèm `truncated`. |
 | GET | `/events/:id` | | Một sự kiện. Không có thì 404 `EVENT_NOT_FOUND`. |
 | GET | `/events/meta/last-sync` | | Mỗi nguồn (`usgs`, `gdacs`): `lastSuccessAt`, `lastAttemptAt`, `ok` (lần thử gần nhất thành công). |
+| POST | `/help-requests` | có | Gửi yêu cầu hỗ trợ: `{category, urgency, description, contactName, contactPhone, location: {lat, lng}}`. Mọi ô bắt buộc. `category`: `food`, `evacuation`, `medical`. `urgency`: `low`, `medium`, `high`. SĐT dạng Việt Nam (10 số bắt đầu bằng 0, hoặc +84), lưu thành `0xxxxxxxxx`. Đã có đủ yêu cầu đang mở thì 409 `OPEN_REQUESTS_LIMIT` kèm `details.limit`. Tài khoản chưa có SĐT thì lưu luôn số này vào tài khoản. Trả 201 với `request`. |
+| GET | `/help-requests/mine` | có | Yêu cầu của chính mình, mới nhất trước (tối đa 100), kèm `openLimit`. |
+| PATCH | `/help-requests/:id/cancel` | có | Huỷ yêu cầu của chính mình khi còn mở (`pending`, `verified`, `in_progress`). Trả 200 với `request` đã huỷ. Đã đóng thì 409 `REQUEST_NOT_OPEN` kèm `details.status`; không phải của mình hoặc không có thì 404 `REQUEST_NOT_FOUND`. |
 
 Ba route `/events` trả header `Cache-Control: public, max-age=60` và không có giới hạn request theo IP, vì người dùng mạng di động thường dùng chung một IP.
+
+**Yêu cầu hỗ trợ:**
+- Ai đã đăng nhập cũng gửi được, kể cả gửi hộ người khác (`contactName` là người cần giúp).
+- Server lưu vị trí thật và một `publicLocation` lệch ngẫu nhiên 300–500 m. Độ lệch tính một lần lúc tạo rồi giữ cố định, để không ai lấy trung bình nhiều lần xem mà đoán ra vị trí thật.
+- Phản hồi không chứa `publicLocation` và `userId`.
+- Yêu cầu đang mở là `pending`, `verified` hoặc `in_progress`.
+- Gửi tối đa 10 lần/giờ mỗi tài khoản và 30 lần/giờ mỗi IP.
 
 **Route cần đăng nhập** đòi header `x-client-id: <userId>` cùng access token trong cookie `accessToken` (hoặc `Authorization: Bearer <token>` cho Postman). Token chỉ đi trong cookie httpOnly, body không bao giờ chứa token.
 
@@ -127,7 +138,9 @@ Socket.IO chạy chung cổng với API (`src/realtime/socket.ts`), cùng danh s
 - **Hết hạn token:** server tự ngắt socket đúng lúc access token hết hạn. Client làm mới phiên rồi kết nối lại, nên đổi vai trò hay khoá tài khoản có hiệu lực trên socket chậm nhất sau một vòng đời access token (`ACCESS_TOKEN_EXPIRES_IN`, mặc định 2 giờ).
 - **Sự kiện server gửi:**
   - `event:new` và `event:updated` gửi tới room `public`. Mỗi lần đồng bộ gửi một mảng sự kiện, cùng dạng với `GET /events`. Sự kiện đồng bộ lại mà không đổi gì thì không gửi.
-  - Room `admin` và `user:{id}` chưa có sự kiện nào; `request:*` sẽ đến cùng yêu cầu hỗ trợ (module C).
+  - `request:new` gửi tới room `admin` khi có yêu cầu hỗ trợ mới, cùng dạng với `request` của `POST /help-requests`.
+  - `request:updated` gửi tới `user:{id}` của người gửi và room `admin` khi một yêu cầu đổi trạng thái (hiện có: người gửi huỷ), cùng dạng với `request`.
+  - `request:updated` (tới `admin` và `user:{id}`) sẽ có cùng lúc với huỷ yêu cầu và phần admin (module D).
 
 ## Cấu trúc thư mục
 
