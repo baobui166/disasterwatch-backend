@@ -9,7 +9,9 @@ import type {
   Urgency,
 } from "../model/helpRequest.model.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
+import teamRepo from "../repositories/team.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
+import { toHelpRequestDto } from "./helpRequest.dto.ts";
 
 const MAX_LISTED = 100;
 const METERS_PER_DEGREE = 111_320;
@@ -43,36 +45,15 @@ export function blurLocation({ lat, lng }: LatLng, random: () => number = Math.r
   return toPoint({ lat: blurredLat, lng: blurredLng });
 }
 
-// What the sender and the admins get for one request. The blurred place and
-// the ids of who changed it stay on the server.
-export const toHelpRequestDto = (doc: HelpRequestDoc) => ({
-  id: String(doc._id),
-  category: doc.category,
-  urgency: doc.urgency,
-  description: doc.description,
-  contactName: doc.contactName,
-  contactPhone: doc.contactPhone,
-  location: { lat: doc.location.coordinates[1], lng: doc.location.coordinates[0] },
-  status: doc.status,
-  statusHistory: doc.statusHistory.map(({ status, note, at }) => ({
-    status,
-    note: note ?? null,
-    at,
-  })),
-  createdAt: doc.createdAt,
-  updatedAt: doc.updatedAt,
-});
-
-export type HelpRequestDto = ReturnType<typeof toHelpRequestDto>;
-
 // Sends a request for help. Refused while the account already has the most
 // open requests it may. An account with no phone number yet keeps the one
-// given here, as the form tells the sender.
+// given here, as the form tells the sender. Gives the stored request: the
+// controller answers the sender with one view of it and tells the admins with another.
 //
 // ponytail: two requests sent at the very same moment can both pass the count
 // and leave the account one over its limit. The per-account rate limit keeps
 // that small; a counter on the user would close it if it ever matters.
-const create = async (userId: string, input: NewRequestInput): Promise<HelpRequestDto> => {
+const create = async (userId: string, input: NewRequestInput): Promise<HelpRequestDoc> => {
   const open = await helpRequestRepo.countOpenByUser(userId);
   if (open >= MAX_OPEN_REQUESTS_PER_USER) {
     throw new ConflictRequestError("This account already has the most open requests it may have")
@@ -97,20 +78,26 @@ const create = async (userId: string, input: NewRequestInput): Promise<HelpReque
   const user = await userRepo.findById(userId);
   if (user && !user.phone) await userRepo.updateById(userId, { phone: input.contactPhone });
 
-  return toHelpRequestDto(doc);
+  return doc;
 };
 
-// The account's own requests, newest first, and how many may be open at once.
+// The account's own requests, newest first, each with the team on its way,
+// and how many may be open at once.
 const listMine = async (userId: string) => {
   const docs = await helpRequestRepo.listByUser(userId, MAX_LISTED);
-  return { requests: docs.map(toHelpRequestDto), openLimit: MAX_OPEN_REQUESTS_PER_USER };
+  const teamIds = docs.flatMap((doc) => (doc.status === "verified" && doc.teamId ? [doc.teamId] : []));
+  const teams = new Map((await teamRepo.findByIds(teamIds)).map((team) => [String(team._id), team]));
+  return {
+    requests: docs.map((doc) => toHelpRequestDto(doc, teams.get(String(doc.teamId)) ?? null)),
+    openLimit: MAX_OPEN_REQUESTS_PER_USER,
+  };
 };
 
 // The sender gives up a request (project-spec C7). Only their own, and only
 // while it is still being handled: a finished one stays as it ended.
-const cancel = async (userId: string, id: string): Promise<HelpRequestDto> => {
+const cancel = async (userId: string, id: string): Promise<HelpRequestDoc> => {
   const doc = await helpRequestRepo.cancelOpen(id, new Types.ObjectId(userId), new Date());
-  if (doc) return toHelpRequestDto(doc);
+  if (doc) return doc;
 
   const existing = await helpRequestRepo.findByIdForUser(id, userId);
   if (!existing) {
