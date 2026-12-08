@@ -18,10 +18,21 @@ export const REQUEST_STATUSES = [
 ] as const;
 // Still being handled: these count against the account's limit of open requests.
 export const OPEN_STATUSES = ["pending", "verified"] as const;
+export const CLOSED_STATUSES = ["completed", "rejected", "cancelled"] as const;
+// Why an admin refused a request. A fixed list, because the sender sees the
+// reason (as a sentence the app translates) while the admins' notes stay internal.
+export const REJECT_REASONS = [
+  "duplicate",
+  "unreachable",
+  "incorrect",
+  "out_of_area",
+  "helped_elsewhere",
+] as const;
 
 export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 export type Urgency = (typeof URGENCIES)[number];
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+export type RejectReason = (typeof REJECT_REASONS)[number];
 
 export interface GeoPoint {
   type: "Point";
@@ -29,9 +40,11 @@ export interface GeoPoint {
 }
 
 // One change of status, with who made it: the audit log of project-spec 10.
+// `note` is for admins only; `reason` comes with a refusal.
 export interface StatusChange {
   status: RequestStatus;
   by: Types.ObjectId;
+  reason?: RejectReason;
   note?: string;
   at: Date;
 }
@@ -52,6 +65,13 @@ export interface HelpRequestDoc {
   publicLocation: GeoPoint;
   status: RequestStatus;
   assignedTo: Types.ObjectId | null;
+  // The team sent to help, and which admin chose it when.
+  teamId: Types.ObjectId | null;
+  assignedBy: Types.ObjectId | null;
+  assignedAt: Date | null;
+  rejectReason: RejectReason | null;
+  // The request this one repeats, when refused as a duplicate.
+  duplicateOf: Types.ObjectId | null;
   statusHistory: StatusChange[];
   createdAt: Date;
   updatedAt: Date;
@@ -69,7 +89,8 @@ const statusChangeSchema = new Schema(
   {
     status: { type: String, enum: REQUEST_STATUSES, required: true },
     by: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    note: String,
+    reason: { type: String, enum: REJECT_REASONS },
+    note: { type: String, maxlength: LIMITS.NOTE },
     at: { type: Date, required: true },
   },
   { _id: false },
@@ -87,6 +108,11 @@ const helpRequestSchema = new Schema(
     publicLocation: { type: pointSchema, required: true },
     status: { type: String, enum: REQUEST_STATUSES, default: "pending" },
     assignedTo: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    teamId: { type: Schema.Types.ObjectId, ref: "Team", default: null },
+    assignedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    assignedAt: { type: Date, default: null },
+    rejectReason: { type: String, enum: [...REJECT_REASONS, null], default: null },
+    duplicateOf: { type: Schema.Types.ObjectId, ref: "HelpRequest", default: null },
     statusHistory: { type: [statusChangeSchema], default: [] },
   },
   { timestamps: true, collection: COLLECTION_NAME },
@@ -95,5 +121,7 @@ const helpRequestSchema = new Schema(
 helpRequestSchema.index({ location: "2dsphere" });
 helpRequestSchema.index({ status: 1, createdAt: -1 });
 helpRequestSchema.index({ userId: 1, createdAt: -1 });
+// How much work each team has (the team chooser counts it on every request).
+helpRequestSchema.index({ teamId: 1, status: 1 });
 
 export default model(DOCUMENT_NAME, helpRequestSchema);
