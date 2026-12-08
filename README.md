@@ -113,14 +113,26 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | POST | `/help-requests` | có | Gửi yêu cầu hỗ trợ: `{category, urgency, description, contactName, contactPhone, location: {lat, lng}}`. Mọi ô bắt buộc. `category`: `food`, `evacuation`, `medical`. `urgency`: `low`, `medium`, `high`. SĐT dạng Việt Nam (10 số bắt đầu bằng 0, hoặc +84), lưu thành `0xxxxxxxxx`. Đã có đủ yêu cầu đang mở thì 409 `OPEN_REQUESTS_LIMIT` kèm `details.limit`. Tài khoản chưa có SĐT thì lưu luôn số này vào tài khoản. Trả 201 với `request`. |
 | GET | `/help-requests/mine` | có | Yêu cầu của chính mình, mới nhất trước (tối đa 100), kèm `openLimit`. |
 | PATCH | `/help-requests/:id/cancel` | có | Huỷ yêu cầu của chính mình khi còn mở (`pending`, `verified`). Trả 200 với `request` đã huỷ. Đã đóng thì 409 `REQUEST_NOT_OPEN` kèm `details.status`; không phải của mình hoặc không có thì 404 `REQUEST_NOT_FOUND`. |
+| GET | `/admin/help-requests` | admin | `scope=open` (mặc định): mọi yêu cầu đang mở, cũ nhất trước, tối đa 2000, kèm `truncated`. `scope=closed`: yêu cầu đã đóng, mới nhất trước, lọc thêm `status`, `category`; trang `limit` (≤ 100, mặc định 50) và `cursor` (lấy từ `nextCursor`). |
+| GET | `/admin/help-requests/:id` | admin | `request`, `sender` (tên, email, SĐT, `isBanned`, `counts: {total, open, rejected}`), `actors` (tên theo id, cho lịch sử), `nearby` (yêu cầu đang mở khác trong 300 m, kèm `distanceM`), `teams` (đội đề xuất: `suggestedId`, `options` xếp tốt nhất trước, `none`: `none_in_range` / `all_full`). |
+| PATCH | `/admin/help-requests/:id/status` | admin | `{from, to, teamId?, reason?, duplicateOf?, note?}`. Đi được: `pending` → `verified` / `rejected`, `verified` → `completed` / `rejected`, sai thì 400 `TRANSITION_NOT_ALLOWED`. `teamId` chỉ đi với `verified`; `reason` bắt buộc khi `rejected` (`duplicate`, `unreachable`, `incorrect`, `out_of_area`, `helped_elsewhere`); `duplicateOf` chỉ với `duplicate`; `note` ≤ 500 ký tự, chỉ admin thấy. Yêu cầu không còn ở `from` thì 409 `REQUEST_STATUS_CHANGED` kèm `details.status`. Đội tắt hoặc đã đủ việc thì 409 `TEAM_UNAVAILABLE` kèm `details.reason`. |
+| PATCH | `/admin/help-requests/:id/assign` | admin | `{teamId}` (`null` là bỏ giao). Chỉ yêu cầu đang mở, không thì 409 `REQUEST_NOT_OPEN`. |
+| GET | `/admin/teams` | admin | Mọi đội, kèm `openCount` (số yêu cầu đang mở đã giao). |
+| POST | `/admin/teams` | admin | `{name, leaderPhone, base: {lat, lng}, radiusKm (0,5–200), categories (≥ 1), capacity (1–50), active?}`. Trả 201 với `team`. |
+| PATCH | `/admin/teams/:id` | admin | Các trường như trên, gửi trường nào sửa trường đó. Đội không xoá, chỉ tắt (`active: false`). Không có thì 404 `TEAM_NOT_FOUND`. |
 
 Ba route `/events` trả header `Cache-Control: public, max-age=60` và không có giới hạn request theo IP, vì người dùng mạng di động thường dùng chung một IP.
 
 **Yêu cầu hỗ trợ:**
 - Ai đã đăng nhập cũng gửi được, kể cả gửi hộ người khác (`contactName` là người cần giúp).
 - Server lưu vị trí thật và một `publicLocation` lệch ngẫu nhiên 300–500 m. Độ lệch tính một lần lúc tạo rồi giữ cố định, để không ai lấy trung bình nhiều lần xem mà đoán ra vị trí thật.
-- Phản hồi không chứa `publicLocation` và `userId`.
+- Phản hồi cho người gửi không chứa `publicLocation`, `userId`, ghi chú và người thao tác. Có `rejectReason` khi bị từ chối và `team: {name, leaderPhone}` khi đã xác minh và đã giao đội.
 - Vòng đời: `pending` → `verified` → `completed`, hoặc `rejected` / `cancelled`. Yêu cầu đang mở là `pending` hoặc `verified`.
+
+**Bảng điều phối** (`/admin/*`, luồng chi tiết ở `docs/admin-dashboard-flow.md` của dự án):
+- Mọi route cần đăng nhập và vai trò `admin`, đọc lại từ DB ở mỗi request. Khách nhận 401, người dân 403.
+- Đổi trạng thái là một lệnh cập nhật có điều kiện `status = from`, nên hai admin bấm cùng lúc chỉ một người thành công. Mỗi lần đổi ghi `statusHistory {status, by, reason?, note?, at}`.
+- **Chọn đội:** các đội đang hoạt động, nhận loại nhu cầu này và có bán kính phủ tới vị trí. Đội còn suất xếp trước, rồi gần hơn; cách đều nhau thì đội có tỉ lệ việc đang làm trên sức chứa thấp hơn đứng trước. Suất được kiểm tra ngay trước khi giao (hai admin giao suất cuối cùng cùng lúc có thể vượt một việc).
 - Gửi tối đa 10 lần/giờ mỗi tài khoản và 30 lần/giờ mỗi IP.
 
 **Route cần đăng nhập** đòi header `x-client-id: <userId>` cùng access token trong cookie `accessToken` (hoặc `Authorization: Bearer <token>` cho Postman). Token chỉ đi trong cookie httpOnly, body không bao giờ chứa token.
@@ -138,9 +150,9 @@ Socket.IO chạy chung cổng với API (`src/realtime/socket.ts`), cùng danh s
 - **Hết hạn token:** server tự ngắt socket đúng lúc access token hết hạn. Client làm mới phiên rồi kết nối lại, nên đổi vai trò hay khoá tài khoản có hiệu lực trên socket chậm nhất sau một vòng đời access token (`ACCESS_TOKEN_EXPIRES_IN`, mặc định 2 giờ).
 - **Sự kiện server gửi:**
   - `event:new` và `event:updated` gửi tới room `public`. Mỗi lần đồng bộ gửi một mảng sự kiện, cùng dạng với `GET /events`. Sự kiện đồng bộ lại mà không đổi gì thì không gửi.
-  - `request:new` gửi tới room `admin` khi có yêu cầu hỗ trợ mới, cùng dạng với `request` của `POST /help-requests`.
-  - `request:updated` gửi tới `user:{id}` của người gửi và room `admin` khi một yêu cầu đổi trạng thái (hiện có: người gửi huỷ), cùng dạng với `request`.
-  - `request:updated` (tới `admin` và `user:{id}`) sẽ có cùng lúc với huỷ yêu cầu và phần admin (module D).
+  - `request:updated` gửi tới `user:{id}` của người gửi khi yêu cầu của họ đổi trạng thái hoặc đổi đội, cùng dạng với `request` của `GET /help-requests/mine`.
+  - `admin:request:new` và `admin:request:updated` gửi tới room `admin`, dạng của API admin (có ghi chú và id người thao tác). Tên riêng để một admin cũng là người gửi không lẫn hai dạng.
+  - `admin:team:updated` gửi tới room `admin` khi thêm hoặc sửa đội, cùng dạng với `GET /admin/teams`.
 
 ## Cấu trúc thư mục
 
