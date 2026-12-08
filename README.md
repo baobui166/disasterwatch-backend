@@ -112,7 +112,7 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | GET | `/events/meta/last-sync` | | Mỗi nguồn (`usgs`, `gdacs`): `lastSuccessAt`, `lastAttemptAt`, `ok` (lần thử gần nhất thành công). |
 | POST | `/help-requests` | có | Gửi yêu cầu hỗ trợ: `{category, urgency, description, contactName, contactPhone, location: {lat, lng}}`. Mọi ô bắt buộc. `category`: `food`, `evacuation`, `medical`. `urgency`: `low`, `medium`, `high`. SĐT dạng Việt Nam (10 số bắt đầu bằng 0, hoặc +84), lưu thành `0xxxxxxxxx`. Đã có đủ yêu cầu đang mở thì 409 `OPEN_REQUESTS_LIMIT` kèm `details.limit`. Tài khoản chưa có SĐT thì lưu luôn số này vào tài khoản. Trả 201 với `request`. |
 | GET | `/help-requests/mine` | có | Yêu cầu của chính mình, mới nhất trước (tối đa 100), kèm `openLimit`. |
-| PATCH | `/help-requests/:id/cancel` | có | Huỷ yêu cầu của chính mình khi còn mở (`pending`, `verified`, `in_progress`). Trả 200 với `request` đã huỷ. Đã đóng thì 409 `REQUEST_NOT_OPEN` kèm `details.status`; không phải của mình hoặc không có thì 404 `REQUEST_NOT_FOUND`. |
+| PATCH | `/help-requests/:id/cancel` | có | Huỷ yêu cầu của chính mình khi còn mở (`pending`, `verified`). Trả 200 với `request` đã huỷ. Đã đóng thì 409 `REQUEST_NOT_OPEN` kèm `details.status`; không phải của mình hoặc không có thì 404 `REQUEST_NOT_FOUND`. |
 
 Ba route `/events` trả header `Cache-Control: public, max-age=60` và không có giới hạn request theo IP, vì người dùng mạng di động thường dùng chung một IP.
 
@@ -120,7 +120,7 @@ Ba route `/events` trả header `Cache-Control: public, max-age=60` và không c
 - Ai đã đăng nhập cũng gửi được, kể cả gửi hộ người khác (`contactName` là người cần giúp).
 - Server lưu vị trí thật và một `publicLocation` lệch ngẫu nhiên 300–500 m. Độ lệch tính một lần lúc tạo rồi giữ cố định, để không ai lấy trung bình nhiều lần xem mà đoán ra vị trí thật.
 - Phản hồi không chứa `publicLocation` và `userId`.
-- Yêu cầu đang mở là `pending`, `verified` hoặc `in_progress`.
+- Vòng đời: `pending` → `verified` → `completed`, hoặc `rejected` / `cancelled`. Yêu cầu đang mở là `pending` hoặc `verified`.
 - Gửi tối đa 10 lần/giờ mỗi tài khoản và 30 lần/giờ mỗi IP.
 
 **Route cần đăng nhập** đòi header `x-client-id: <userId>` cùng access token trong cookie `accessToken` (hoặc `Authorization: Bearer <token>` cho Postman). Token chỉ đi trong cookie httpOnly, body không bao giờ chứa token.
