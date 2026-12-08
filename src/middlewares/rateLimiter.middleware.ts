@@ -85,3 +85,7 @@ export const refreshLimiter = makeLimiter(30, FIFTEEN_MINUTES, {
   skipSuccessfulRequests: true,
 });
 
+// Sending help requests: 10 an hour per account, on top of the limit of open
+// requests. 30 an hour per IP, wide because many people on 4G share one.
+export const helpRequestUserLimiter = makeLimiter(10, ONE_HOUR, { keyGenerator: userKey });
+export const helpRequestIpLimiter = makeLimiter(30, ONE_HOUR);

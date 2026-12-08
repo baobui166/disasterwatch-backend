@@ -7,6 +7,7 @@ import { ErrorResponse } from "../core/error.response.ts";
 import myLogger from "../logger/myLogger.log.ts";
 import type { DisasterEventDoc } from "../model/disasterEvent.model.ts";
 import { toEventDto } from "../services/event.service.ts";
+import type { HelpRequestDto } from "../services/helpRequest.service.ts";
 
 // Realtime (Socket.IO), project-spec section 9. Every client joins `public`.
 // A client that sends its user id (`auth.userId`, the same id as the
@@ -95,4 +96,15 @@ export function publishEvents({
   if (!io) return;
   if (created.length) io.to(ROOMS.public).emit("event:new", created.map(toEventDto));
   if (updated.length) io.to(ROOMS.public).emit("event:updated", updated.map(toEventDto));
+}
+
+// A help request just sent, in full, for the admins (project-spec section 9).
+export function publishNewRequest(request: HelpRequestDto): void {
+  io?.to(ROOMS.admin).emit("request:new", request);
+}
+
+// A request changed status: its sender (every tab they have open) and the
+// admins hear of it.
+export function publishRequestUpdated(senderId: string, request: HelpRequestDto): void {
+  io?.to([ROOMS.user(senderId), ROOMS.admin]).emit("request:updated", request);
 }
