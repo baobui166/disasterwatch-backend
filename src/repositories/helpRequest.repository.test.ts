@@ -34,11 +34,10 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
     expect(doc.createdAt).toBeInstanceOf(Date);
   });
 
-  test("only pending, verified and in-progress requests count as open, and only the owner's", async () => {
+  test("only pending and verified requests count as open, and only the owner's", async () => {
     const statuses: RequestStatus[] = [
       "pending",
       "verified",
-      "in_progress",
       "completed",
       "rejected",
       "cancelled",
@@ -46,7 +45,7 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
     for (const status of statuses) await repo.create(request(owner, status));
     await repo.create(request(other));
 
-    expect(await repo.countOpenByUser(owner)).toBe(3);
+    expect(await repo.countOpenByUser(owner)).toBe(2);
     expect(await repo.countOpenByUser(String(other))).toBe(1);
   });
 
@@ -61,7 +60,7 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
     expect(await repo.listByUser(owner, 1)).toHaveLength(1);
   });
   test("cancels only the owner's open request, and records who and when", async () => {
-    const open = await repo.create(request(owner, "in_progress"));
+    const open = await repo.create(request(owner, "verified"));
     const done = await repo.create(request(owner, "completed"));
     const at = new Date("2026-12-08T03:00:00Z");
 

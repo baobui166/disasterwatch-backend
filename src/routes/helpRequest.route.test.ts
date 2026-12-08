@@ -110,7 +110,7 @@ test("at the limit of open requests: 409 with the code and the limit", async () 
 test("lists the account's own requests with the open limit", async () => {
   const list = vi
     .spyOn(helpRequestRepo, "listByUser")
-    .mockResolvedValue([stored({ status: "in_progress" }), stored({ status: "completed" })]);
+    .mockResolvedValue([stored({ status: "verified" }), stored({ status: "completed" })]);
 
   const res = await signedIn(request(app).get(`${API}/mine`));
 
@@ -118,7 +118,7 @@ test("lists the account's own requests with the open limit", async () => {
   expect(String(list.mock.calls[0][0])).toBe(USER_ID);
   expect(res.body.metadata.openLimit).toBe(5);
   expect(res.body.metadata.requests.map((r: { status: string }) => r.status)).toEqual([
-    "in_progress",
+    "verified",
     "completed",
   ]);
 });

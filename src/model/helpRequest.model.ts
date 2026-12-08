@@ -8,17 +8,16 @@ const COLLECTION_NAME = "HelpRequests";
 // place of the six of project-spec C4).
 export const HELP_CATEGORIES = ["food", "evacuation", "medical"] as const;
 export const URGENCIES = ["low", "medium", "high"] as const;
-// project-spec C5: pending → verified → in_progress → completed, or rejected / cancelled.
+// project-spec C5: pending → verified → completed, or rejected / cancelled.
 export const REQUEST_STATUSES = [
   "pending",
   "verified",
-  "in_progress",
   "completed",
   "rejected",
   "cancelled",
 ] as const;
 // Still being handled: these count against the account's limit of open requests.
-export const OPEN_STATUSES = ["pending", "verified", "in_progress"] as const;
+export const OPEN_STATUSES = ["pending", "verified"] as const;
 
 export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 export type Urgency = (typeof URGENCIES)[number];
