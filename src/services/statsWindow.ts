@@ -22,6 +22,7 @@ const SHAPE: Record<StatsRange, { bucket: "hour" | "day"; count: number }> = {
 };
 
 // Buckets are whole Vietnamese hours or days, the current one last, so the first bucket is never partial.
+// The period compared with is as long as the range so far (the current bucket is partial), right before it.
 export function statsWindow(range: StatsRange, now: Date): StatsWindow {
   const { bucket, count } = SHAPE[range];
   const size = bucket === "hour" ? HOUR_MS : DAY_MS;
@@ -29,5 +30,6 @@ export function statsWindow(range: StatsRange, now: Date): StatsWindow {
   const current = local - (local % size) - VN_OFFSET_MS;
   const starts = Array.from({ length: count }, (_, i) => new Date(current - (count - 1 - i) * size));
   const from = starts[0];
-  return { range, bucket, from, to: now, previousFrom: new Date(from.getTime() - count * size), starts };
+  const previousFrom = new Date(2 * from.getTime() - now.getTime());
+  return { range, bucket, from, to: now, previousFrom, starts };
 }

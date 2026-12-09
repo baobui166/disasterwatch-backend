@@ -66,7 +66,7 @@ test("fills every bucket and keeps a median only where 3 or more were verified",
   expect(res.status).toBe(200);
   const stats = res.body.metadata;
   expect(between).toHaveBeenCalledWith(new Date("2026-12-02T17:00:00Z"), NOW, "day");
-  expect(previous).toHaveBeenCalledWith(new Date("2026-11-25T17:00:00Z"), new Date("2026-12-02T17:00:00Z"));
+  expect(previous).toHaveBeenCalledWith(new Date("2026-11-26T06:43:00Z"), new Date("2026-12-02T17:00:00Z"));
   expect(stats).toMatchObject({
     range: "7d",
     bucket: "day",
