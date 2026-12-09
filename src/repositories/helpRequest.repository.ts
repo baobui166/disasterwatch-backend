@@ -34,6 +34,19 @@ const create = async (payload: NewHelpRequest): Promise<HelpRequestDoc> =>
 const countOpenByUser = (userId: UserId) =>
   HelpRequestModel.countDocuments({ userId, status: { $in: OPEN_STATUSES } }).exec();
 
+// The sender's requests still being handled, oldest first.
+// Takes back a request that should not have been stored (its account was
+// blocked while it was on the way).
+const deleteById = async (id: string | Types.ObjectId) => {
+  await HelpRequestModel.deleteOne({ _id: id }).exec();
+};
+
+const listOpenByUser = (userId: UserId) =>
+  HelpRequestModel.find({ userId, status: { $in: OPEN_STATUSES } })
+    .sort({ createdAt: 1, _id: 1 })
+    .lean<HelpRequestDoc[]>()
+    .exec();
+
 // Newest first.
 const listByUser = (userId: UserId, limit: number) =>
   HelpRequestModel.find({ userId })
@@ -171,6 +184,8 @@ const findNearbyOpen = (place: GeoPoint, exceptId: Types.ObjectId, meters: numbe
 export default {
   create,
   countOpenByUser,
+  listOpenByUser,
+  deleteById,
   listByUser,
   findByIdForUser,
   cancelOpen,

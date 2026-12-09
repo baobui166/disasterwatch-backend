@@ -90,6 +90,12 @@ export function closeRealtime(): Promise<void> {
   return new Promise((resolve) => (server ? server.close(() => resolve()) : resolve()));
 }
 
+// A blocked account's open tabs are cut off at once. They reconnect, and the
+// session check then refuses them (isBanned is read on every connect).
+export function disconnectUser(userId: string): void {
+  io?.in(ROOMS.user(userId)).disconnectSockets(true);
+}
+
 // New and changed disaster events, one message of each kind per batch (a
 // first sync stores hundreds at once). Same shape as the REST API.
 export function publishEvents({

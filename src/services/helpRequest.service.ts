@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import { MAX_OPEN_REQUESTS_PER_USER } from "../config/helpRequest.config.ts";
 import ERROR_CODES from "../core/error.codes.ts";
-import { ConflictRequestError, NotFoundError } from "../core/error.response.ts";
+import { ConflictRequestError, ForbiddenError, NotFoundError } from "../core/error.response.ts";
 import type {
   GeoPoint,
   HelpCategory,
@@ -75,8 +75,14 @@ const create = async (userId: string, input: NewRequestInput): Promise<HelpReque
     statusHistory: [{ status: "pending", by: sender, at: new Date() }],
   });
 
+  // Read after storing: a block that landed while the request was on the way
+  // is seen here, or else the block's own refusal pass finds the request.
   const user = await userRepo.findById(userId);
-  if (user && !user.phone) await userRepo.updateById(userId, { phone: input.contactPhone });
+  if (!user || user.isBanned) {
+    await helpRequestRepo.deleteById(doc._id);
+    throw new ForbiddenError("Your account has been blocked. Please contact support.");
+  }
+  if (!user.phone) await userRepo.updateById(userId, { phone: input.contactPhone });
 
   return doc;
 };

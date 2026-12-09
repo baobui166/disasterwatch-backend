@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
 import { CREATED, OK } from "../core/success.response.ts";
-import { publishRequestChanged, publishTeamChanged } from "../realtime/socket.ts";
+import { disconnectUser, publishRequestChanged, publishTeamChanged } from "../realtime/socket.ts";
 import adminRequestService, {
   type ListQuery,
   type StatusInput,
 } from "../services/adminRequest.service.ts";
+import adminUserService, { type BanInput, type UserListQuery } from "../services/adminUser.service.ts";
 import { toAdminRequestDto } from "../services/helpRequest.dto.ts";
 import teamService, { type TeamInput } from "../services/team.service.ts";
 
@@ -56,4 +57,31 @@ const updateTeam = async (req: Request, res: Response) => {
   new OK({ metadata: { team } }).send(res);
 };
 
-export default { listRequests, requestDetail, changeStatus, assign, listTeams, createTeam, updateTeam };
+const listUsers = async (req: Request, res: Response) => {
+  const metadata = await adminUserService.list(req.validatedQuery as UserListQuery);
+  new OK({ metadata }).send(res);
+};
+
+// Blocking cuts the account's open tabs off at once; the refused requests
+// reach their sender and the other admins like any other refusal.
+const setBan = async (req: Request, res: Response) => {
+  const input = req.body as BanInput;
+  const userId = String(req.params.id);
+  const { user, rejected } = await adminUserService.setBan(req.user!.userId, userId, input, ({ doc, team }) =>
+    publishRequestChanged(doc, team),
+  );
+  if (input.banned) disconnectUser(userId);
+  new OK({ metadata: { user, rejected: rejected.length } }).send(res);
+};
+
+export default {
+  listRequests,
+  requestDetail,
+  changeStatus,
+  assign,
+  listTeams,
+  createTeam,
+  updateTeam,
+  listUsers,
+  setBan,
+};

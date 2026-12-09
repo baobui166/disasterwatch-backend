@@ -92,6 +92,19 @@ test("sends a request: trimmed text, one phone format, 201 with the request", as
   });
 });
 
+test("an account blocked while its request was on the way: the request is taken back, 403", async () => {
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  const doc = stored({});
+  vi.spyOn(helpRequestRepo, "create").mockResolvedValue(doc);
+  vi.spyOn(userRepo, "findById").mockResolvedValue({ phone: "0987654321", isBanned: true } as never);
+  const remove = vi.spyOn(helpRequestRepo, "deleteById").mockResolvedValue(undefined);
+
+  const res = await signedIn(request(app).post(API)).send(BODY);
+
+  expect(res.status).toBe(403);
+  expect(remove).toHaveBeenCalledWith(doc._id);
+});
+
 test.each([
   ["a category the form does not offer", { category: "water" }],
   ["an empty description", { description: "   " }],

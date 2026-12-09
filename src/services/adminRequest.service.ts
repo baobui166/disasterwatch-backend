@@ -109,6 +109,7 @@ const detail = async (id: string) => {
       name: sender.name,
       email: sender.email,
       phone: sender.phone,
+      role: sender.role,
       isBanned: sender.isBanned,
       counts,
     },

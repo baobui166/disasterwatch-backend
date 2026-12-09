@@ -125,6 +125,7 @@ test("the detail brings the sender, nearby requests, names and a suggested team"
     name: "Nguyễn Văn Bình",
     email: "binh@example.com",
     phone: "0987654321",
+    role: "citizen",
     isBanned: false,
   } as never);
   vi.spyOn(helpRequestRepo, "countsByUser").mockResolvedValue({ total: 3, open: 1, rejected: 0 });
@@ -137,7 +138,7 @@ test("the detail brings the sender, nearby requests, names and a suggested team"
 
   expect(res.status).toBe(200);
   const { sender, nearby, actors, teams } = res.body.metadata;
-  expect(sender).toMatchObject({ name: "Nguyễn Văn Bình", counts: { total: 3, rejected: 0 } });
+  expect(sender).toMatchObject({ name: "Nguyễn Văn Bình", role: "citizen", counts: { total: 3, rejected: 0 } });
   expect(nearby[0].distanceM).toBe(120);
   expect(actors[String(SENDER_ID)]).toBe("Nguyễn Văn Bình");
   expect(teams).toMatchObject({
