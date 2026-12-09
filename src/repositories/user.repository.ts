@@ -1,4 +1,6 @@
-import type { ClientSession, Types } from "mongoose";
+import { type ClientSession, type PipelineStage, Types } from "mongoose";
+import { normalizeVnPhone } from "../helper/phone.ts";
+import HelpRequestModel, { OPEN_STATUSES } from "../model/helpRequest.model.ts";
 import UserModel, { type Role, type UserDoc } from "../model/user.model.ts";
 
 type UserId = string | Types.ObjectId;
@@ -37,6 +39,100 @@ const findNamesByIds = async (ids: Types.ObjectId[]): Promise<Record<string, str
   return Object.fromEntries(users.map((user) => [String(user._id), user.name || user.email]));
 };
 
+// A user as the admins' list shows them: no password, and how their help
+// requests went.
+export interface AdminUserRow {
+  _id: Types.ObjectId;
+  name: string;
+  email: string;
+  phone: string;
+  role: Role;
+  isBanned: boolean;
+  lastLoginAt: Date | null;
+  createdAt: Date;
+  counts: { total: number; open: number; rejected: number };
+}
+
+// The search is plain text: what someone types never becomes a pattern.
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The admins' list (admin-stats-users design): found by name, email or phone,
+// those with the most refused requests first, then the newest accounts, a
+// page at a time. `userId` reads one row.
+const listForAdmin = async ({
+  q,
+  banned,
+  userId,
+  page,
+  limit,
+}: {
+  q?: string;
+  banned?: boolean;
+  userId?: UserId;
+  page: number;
+  limit: number;
+}): Promise<{ users: AdminUserRow[]; total: number }> => {
+  const match: Record<string, unknown> = {};
+  if (banned !== undefined) match.isBanned = banned;
+  if (userId !== undefined) match._id = new Types.ObjectId(String(userId));
+  if (q) {
+    const pattern = new RegExp(escapeRegex(q), "i");
+    const phone = normalizeVnPhone(q);
+    match.$or = [{ name: pattern }, { email: pattern }, { phone: phone ?? pattern }];
+  }
+  const pipeline: PipelineStage[] = [
+    { $match: match },
+    {
+      $lookup: {
+        from: HelpRequestModel.collection.name,
+        localField: "_id",
+        foreignField: "userId",
+        pipeline: [{ $group: { _id: "$status", n: { $sum: 1 } } }],
+        as: "byStatus",
+      },
+    },
+    {
+      $addFields: {
+        counts: {
+          total: { $sum: "$byStatus.n" },
+          open: {
+            $sum: {
+              $map: {
+                input: "$byStatus",
+                in: { $cond: [{ $in: ["$$this._id", [...OPEN_STATUSES]] }, "$$this.n", 0] },
+              },
+            },
+          },
+          rejected: {
+            $sum: {
+              $map: { input: "$byStatus", in: { $cond: [{ $eq: ["$$this._id", "rejected"] }, "$$this.n", 0] } },
+            },
+          },
+        },
+      },
+    },
+    { $sort: { "counts.rejected": -1, createdAt: -1, _id: -1 } },
+    {
+      $facet: {
+        users: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          { $project: { name: 1, email: 1, phone: 1, role: 1, isBanned: 1, lastLoginAt: 1, createdAt: 1, counts: 1 } },
+        ],
+        total: [{ $count: "n" }],
+      },
+    },
+  ];
+  const [result] = await UserModel.aggregate<{ users: AdminUserRow[]; total: { n: number }[] }>(pipeline).exec();
+  return { users: result.users, total: result.total[0]?.n ?? 0 };
+};
+
+// Blocks or unblocks the account; null when there is none.
+const setBanned = (userId: UserId, isBanned: boolean) =>
+  UserModel.findByIdAndUpdate(userId, { $set: { isBanned } }, { returnDocument: "after" })
+    .lean<UserDoc>()
+    .exec();
+
 // One object, so tests can replace a function on it (an ES module's own
 // exports cannot be patched).
 export default {
@@ -47,4 +143,6 @@ export default {
   updateById,
   setRoleByEmail,
   findNamesByIds,
+  listForAdmin,
+  setBanned,
 };

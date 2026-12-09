@@ -52,6 +52,15 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
     expect(await repo.countOpenByUser(String(other))).toBe(1);
   });
 
+  test("lists one sender's open requests, oldest first", async () => {
+    const a = await repo.create(request(owner));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const b = await repo.create(request(owner, "verified"));
+    await repo.create(request(owner, "completed"));
+    await repo.create(request(other));
+    expect((await repo.listOpenByUser(owner)).map((d) => String(d._id))).toEqual([String(a._id), String(b._id)]);
+  });
+
   test("lists the owner's requests newest first, up to the limit", async () => {
     const first = await repo.create(request(owner));
     await new Promise((resolve) => setTimeout(resolve, 5));
