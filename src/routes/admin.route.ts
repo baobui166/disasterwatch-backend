@@ -13,6 +13,7 @@ import {
   statusBody,
   updateTeamBody,
 } from "../validations/admin.validation.ts";
+import { statsQuery } from "../validations/adminStats.validation.ts";
 import { banBody, userListQuery } from "../validations/adminUser.validation.ts";
 
 // The coordinators' dashboard (project-spec module D, docs/admin-dashboard-flow.md).
@@ -56,5 +57,7 @@ router.patch(
   validate({ params: idParams, body: banBody }),
   asyncHandler(adminController.setBan),
 );
+
+router.get("/stats", validate({ query: statsQuery }), asyncHandler(adminController.stats));
 
 export default router;
