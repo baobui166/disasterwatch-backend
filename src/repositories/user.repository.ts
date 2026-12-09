@@ -56,6 +56,15 @@ export interface AdminUserRow {
 // The search is plain text: what someone types never becomes a pattern.
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Part of a phone number as people type it ("+84 912", "0905 111",
+// "345.678"), as the digits stored ("0912…"); null when it is not one. "84"
+// alone stays digits: only a leading "+84" is the country code.
+const phoneDigits = (q: string) => {
+  const compact = q.replace(/[\s.-]/g, "");
+  if (/^\+84\d*$/.test(compact)) return `0${compact.slice(3)}`;
+  return /^\d+$/.test(compact) ? compact : null;
+};
+
 // The admins' list (admin-stats-users design): found by name, email or phone,
 // those with the most refused requests first, then the newest accounts, a
 // page at a time. `userId` reads one row.
@@ -77,8 +86,12 @@ const listForAdmin = async ({
   if (userId !== undefined) match._id = new Types.ObjectId(String(userId));
   if (q) {
     const pattern = new RegExp(escapeRegex(q), "i");
-    const phone = normalizeVnPhone(q);
-    match.$or = [{ name: pattern }, { email: pattern }, { phone: phone ?? pattern }];
+    const digits = normalizeVnPhone(q) ?? phoneDigits(q);
+    match.$or = [
+      { name: pattern },
+      { email: pattern },
+      { phone: digits ? new RegExp(escapeRegex(digits)) : pattern },
+    ];
   }
   const pipeline: PipelineStage[] = [
     { $match: match },

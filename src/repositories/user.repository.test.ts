@@ -55,6 +55,15 @@ describe.skipIf(Boolean(skip))("user repository: the admins' list", () => {
     expect((await repo.listForAdmin({ q: "(", page: 1, limit: 50 })).total).toBe(0);
   });
 
+  test("finds by part of a phone number, typed the way people write it", async () => {
+    const names = async (q: string) => (await repo.listForAdmin({ q, page: 1, limit: 50 })).users.map((u) => u.name);
+    expect(await names("+84 912")).toEqual(["Bình"]);
+    expect(await names("+84912")).toEqual(["Bình"]);
+    expect(await names("0905 111")).toEqual(["Hoa"]);
+    expect(await names("345.678")).toEqual(["Bình"]);
+    expect(await names("84")).toEqual([]);
+  });
+
   test("filters the blocked, one user by id, pages, and sets the block", async () => {
     await repo.setBanned(viet._id, true);
     expect((await repo.listForAdmin({ banned: true, page: 1, limit: 50 })).users.map((u) => u.name)).toEqual(["Việt"]);
