@@ -27,13 +27,22 @@ export interface TeamOption {
 // or every one that does is already at its limit.
 export type NoTeamReason = "none_in_range" | "all_full";
 
-const isFull = ({ team }: TeamOption) => team.openCount >= team.capacity;
-const load = ({ team }: TeamOption) => team.openCount / team.capacity;
-
 // The team chooser (admin-dashboard-flow 5.6): of the teams that cover the
 // place, the nearest one with room, the least work for its size breaking a
 // tie. Every covering team is listed, best first, full ones last.
-export function rankTeams(covering: CoveringTeam[], openCounts: Map<string, number>) {
+//
+// `ownTeamId` is the team the request already has: the request is among its
+// open ones, but keeping it there takes no new place (changeStatus and
+// assign skip the check for it too), so it is weighed without it. Its
+// openCount still shows the real number.
+export function rankTeams(
+  covering: CoveringTeam[],
+  openCounts: Map<string, number>,
+  ownTeamId: string | null = null,
+) {
+  const taken = ({ team }: TeamOption) => team.openCount - (team.id === ownTeamId ? 1 : 0);
+  const isFull = (option: TeamOption) => taken(option) >= option.team.capacity;
+  const load = (option: TeamOption) => taken(option) / option.team.capacity;
   const options: TeamOption[] = covering
     .map((team) => ({
       team: toTeamDto(team, openCounts.get(String(team._id)) ?? 0),
@@ -48,15 +57,11 @@ export function rankTeams(covering: CoveringTeam[], openCounts: Map<string, numb
   return { suggestedId: best?.team.id ?? null, options, none };
 }
 
-// For an open request. It does not count against the team it already has:
-// keeping that team takes no new place (changeStatus and assign skip the
-// check for it too).
+// For an open request.
 const suggestFor = async (request: HelpRequestDoc) => {
   const covering = await teamRepo.findCovering(request.location, request.category);
   const openCounts = await helpRequestRepo.countOpenByTeam(covering.map((team) => team._id));
-  const own = request.teamId && String(request.teamId);
-  if (own && openCounts.has(own)) openCounts.set(own, openCounts.get(own)! - 1);
-  return rankTeams(covering, openCounts);
+  return rankTeams(covering, openCounts, request.teamId ? String(request.teamId) : null);
 };
 
 const list = async () => {

@@ -50,6 +50,13 @@ test("says why there is no suggestion", () => {
   expect(rankTeams([full], counts([full, 1]))).toMatchObject({ suggestedId: null, none: "all_full" });
 });
 
+test("a request's own team is weighed without it, and shows its real count", () => {
+  const own = team("Vỹ Dạ", 1, 900); // its one open request is this one
+  const { suggestedId, options, none } = rankTeams([own], counts([own, 1]), String(own._id));
+  expect({ suggestedId, none }).toEqual({ suggestedId: String(own._id), none: null });
+  expect(options[0].team.openCount).toBe(1);
+});
+
 test("distances are whole meters", () => {
   expect(rankTeams([team("A", 1, 2_104.7)], new Map()).options[0].distanceM).toBe(2_105);
 });
