@@ -141,7 +141,7 @@ test("blocks and refuses each open request, skipping one that moved on", async (
   const [a, b] = [stored(), stored({ status: "verified" })];
   vi.spyOn(userRepo, "findById").mockResolvedValue(citizen());
   const setBanned = vi.spyOn(userRepo, "setBanned").mockResolvedValue(citizen({ isBanned: true }));
-  vi.spyOn(helpRequestRepo, "listOpenByUser").mockResolvedValue([a, b]);
+  vi.spyOn(helpRequestRepo, "listOpenByUser").mockResolvedValueOnce([a, b]).mockResolvedValueOnce([]);
   const transition = vi
     .spyOn(helpRequestRepo, "transition")
     .mockResolvedValueOnce({ ...a, status: "rejected" })

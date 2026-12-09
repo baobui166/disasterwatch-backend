@@ -67,8 +67,9 @@ const listUsers = async (req: Request, res: Response) => {
 const setBan = async (req: Request, res: Response) => {
   const input = req.body as BanInput;
   const userId = String(req.params.id);
-  const { user, rejected } = await adminUserService.setBan(req.user!.userId, userId, input);
-  for (const { doc, team } of rejected) publishRequestChanged(doc, team);
+  const { user, rejected } = await adminUserService.setBan(req.user!.userId, userId, input, ({ doc, team }) =>
+    publishRequestChanged(doc, team),
+  );
   if (input.banned) disconnectUser(userId);
   new OK({ metadata: { user, rejected: rejected.length } }).send(res);
 };

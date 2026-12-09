@@ -47,13 +47,20 @@ const readBack = async (userId: string) => {
   return toAdminUserDto(users[0]);
 };
 
+// A request sent while a block was being made: the account passed its check
+// just before. The passes go on until one finds nothing (a few at most).
+const REFUSAL_PASSES = 3;
+
 // Blocks or unblocks an account. A block may also refuse its open requests,
 // one at a time from the status each is in; one that moved on meanwhile
-// (cancelled, or changed by another admin) is left as it now is.
+// (cancelled, or changed by another admin) is left as it now is. Each
+// refusal is handed to `onRejected` as soon as it is stored, so it is
+// announced even if a later one fails.
 const setBan = async (
   adminId: string,
   userId: string,
   input: BanInput,
+  onRejected: (change: RequestChange) => void = () => {},
 ): Promise<{ user: AdminUserDto; rejected: RequestChange[] }> => {
   const user = await userRepo.findById(userId);
   if (!user) throw new NotFoundError("User not found").withCode(ERROR_CODES.USER_NOT_FOUND);
@@ -67,10 +74,19 @@ const setBan = async (
   if (input.banned && input.rejectOpen) {
     const { reason, note } = input.rejectOpen;
     const by = new Types.ObjectId(adminId);
-    for (const open of await helpRequestRepo.listOpenByUser(userId)) {
-      const change: StatusChange = { status: "rejected", by, at: new Date(), reason, ...(note && { note }) };
-      const doc = await helpRequestRepo.transition(String(open._id), open.status, change, { rejectReason: reason });
-      if (doc) rejected.push({ doc, team: doc.teamId ? await teamRepo.findById(doc.teamId) : null });
+    for (let pass = 0; pass < REFUSAL_PASSES; pass++) {
+      const open = await helpRequestRepo.listOpenByUser(userId);
+      if (!open.length) break;
+      for (const request of open) {
+        const change: StatusChange = { status: "rejected", by, at: new Date(), reason, ...(note && { note }) };
+        const doc = await helpRequestRepo.transition(String(request._id), request.status, change, {
+          rejectReason: reason,
+        });
+        if (!doc) continue;
+        const refused = { doc, team: doc.teamId ? await teamRepo.findById(doc.teamId) : null };
+        rejected.push(refused);
+        onRejected(refused);
+      }
     }
   }
 
