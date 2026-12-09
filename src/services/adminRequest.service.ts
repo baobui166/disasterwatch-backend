@@ -166,7 +166,10 @@ const changeStatus = async (adminId: string, id: string, input: StatusInput): Pr
   }
   if (to === "rejected") {
     changes.rejectReason = input.reason;
-    if (input.duplicateOf && input.duplicateOf !== id) {
+    if (input.duplicateOf) {
+      if (input.duplicateOf === id || !(await helpRequestRepo.findById(input.duplicateOf))) {
+        throw new BadRequestError("duplicateOf must be another existing request");
+      }
       changes.duplicateOf = new Types.ObjectId(input.duplicateOf);
     }
   }

@@ -111,6 +111,9 @@ test("closed requests come a page at a time with a cursor", async () => {
 test("a bad query is a 400", async () => {
   expect((await signedIn(request(app).get(`${API}/help-requests?scope=all`))).status).toBe(400);
   expect((await signedIn(request(app).get(`${API}/help-requests?cursor=abc`))).status).toBe(400);
+  // Filters and paging are for closed requests: the open list would ignore them.
+  expect((await signedIn(request(app).get(`${API}/help-requests?category=food`))).status).toBe(400);
+  expect((await signedIn(request(app).get(`${API}/help-requests?scope=open&limit=5`))).status).toBe(400);
 });
 
 test("the detail brings the sender, nearby requests, names and a suggested team", async () => {
@@ -141,6 +144,32 @@ test("the detail brings the sender, nearby requests, names and a suggested team"
     suggestedId: String(vyDa._id),
     options: [{ distanceM: 2105, team: { name: "Đội cứu hộ Vỹ Dạ", openCount: 1, capacity: 3 } }],
   });
+});
+
+test("a request does not count against the team it already has", async () => {
+  const kept = { ...aTeam({ capacity: 1 }), distanceM: 900 };
+  const doc = stored({ teamId: kept._id });
+  vi.spyOn(helpRequestRepo, "findById").mockResolvedValue(doc);
+  vi.spyOn(userRepo, "findById").mockResolvedValue(null);
+  vi.spyOn(helpRequestRepo, "countsByUser").mockResolvedValue({ total: 1, open: 1, rejected: 0 });
+  vi.spyOn(helpRequestRepo, "findNearbyOpen").mockResolvedValue([]);
+  vi.spyOn(userRepo, "findNamesByIds").mockResolvedValue({});
+  vi.spyOn(teamRepo, "findCovering").mockResolvedValue([kept]);
+  // Its one open request is this one.
+  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map([[String(kept._id), 1]]));
+
+  const res = await signedIn(request(app).get(`${API}/help-requests/${doc._id}`));
+
+  expect(res.body.metadata.teams).toMatchObject({ suggestedId: String(kept._id), none: null });
+});
+
+test("an id in capitals is a 400, not another spelling of the same id", async () => {
+  const id = String(new Types.ObjectId()).toUpperCase();
+  const findById = vi.spyOn(helpRequestRepo, "findById");
+  const res = await signedIn(request(app).get(`${API}/help-requests/${id}`));
+  expect(res.status).toBe(400);
+  expect(res.body.message).toBe("id: Invalid id");
+  expect(findById).not.toHaveBeenCalled();
 });
 
 test("an unknown request is a 404 with its code", async () => {
@@ -230,6 +259,23 @@ test.each([
   const transition = vi.spyOn(helpRequestRepo, "transition");
   const res = await signedIn(request(app).patch(`${API}/help-requests/${new Types.ObjectId()}/status`)).send(body);
   expect(res.status).toBe(400);
+  expect(transition).not.toHaveBeenCalled();
+});
+
+test("a duplicate of itself, or of no request, is a 400", async () => {
+  const doc = stored();
+  const transition = vi.spyOn(helpRequestRepo, "transition");
+  vi.spyOn(helpRequestRepo, "findById").mockImplementation(async (id) => (String(id) === String(doc._id) ? doc : null));
+  const refuse = (duplicateOf: string) =>
+    signedIn(request(app).patch(`${API}/help-requests/${doc._id}/status`)).send({
+      from: "pending",
+      to: "rejected",
+      reason: "duplicate",
+      duplicateOf,
+    });
+
+  expect((await refuse(String(doc._id))).status).toBe(400);
+  expect((await refuse(String(new Types.ObjectId()))).status).toBe(400);
   expect(transition).not.toHaveBeenCalled();
 });
 

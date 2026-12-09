@@ -64,10 +64,11 @@ const cancelOpen = (id: string, userId: Types.ObjectId, at: Date) =>
 const findById = (id: string | Types.ObjectId) =>
   HelpRequestModel.findById(id).lean<HelpRequestDoc>().exec();
 
-// Every request still being handled, oldest first, at most `limit`.
+// Every request still being handled, newest first, at most `limit`: when
+// there are more, the newest (likeliest still urgent) are the ones kept.
 const listOpen = (limit: number) =>
   HelpRequestModel.find({ status: { $in: OPEN_STATUSES } })
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: -1, _id: -1 })
     .limit(limit)
     .lean<HelpRequestDoc[]>()
     .exec();

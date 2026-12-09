@@ -121,13 +121,13 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
     expect(await repo.countsByUser(owner)).toEqual({ total: 5, open: 3, rejected: 1 });
   });
 
-  test("lists open requests oldest first, and closed ones newest first by page", async () => {
+  test("lists open requests and closed ones newest first, closed by page", async () => {
     const first = await repo.create(request(owner));
     const second = await repo.create(request(owner, "verified"));
     const closed = [];
     for (const status of ["completed", "rejected", "cancelled"] as const) closed.push(await repo.create(request(owner, status)));
 
-    expect((await repo.listOpen(10)).map((d) => String(d._id))).toEqual([String(first._id), String(second._id)]);
+    expect((await repo.listOpen(10)).map((d) => String(d._id))).toEqual([String(second._id), String(first._id)]);
     const page = await repo.listClosed({ limit: 2 });
     expect(page.map((d) => d.status)).toEqual(["cancelled", "rejected"]);
     const next = await repo.listClosed({ limit: 2, before: String(page[1]._id) });

@@ -12,19 +12,30 @@ import { TEAM_CAPACITY, TEAM_RADIUS_KM } from "../model/team.model.ts";
 import type { ListQuery, StatusInput } from "../services/adminRequest.service.ts";
 import type { TeamInput } from "../services/team.service.ts";
 
-const objectId = (what: string) => z.string().refine(isObjectId, { message: `Invalid ${what} id` });
+const objectId = (what?: string) =>
+  z.string().refine(isObjectId, { message: what ? `Invalid ${what} id` : "Invalid id" });
 
-export const idParams = z.object({ id: objectId("") });
+export const idParams = z.object({ id: objectId() });
 
 // GET /admin/help-requests. Open requests come all at once; closed ones a page
-// at a time, newest first.
-export const listQuery = z.object({
-  scope: z.enum(["open", "closed"]).default("open"),
-  status: z.enum(CLOSED_STATUSES).optional(),
-  category: z.enum(HELP_CATEGORIES).optional(),
-  cursor: objectId("cursor").optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-}) satisfies z.ZodType<ListQuery>;
+// at a time, newest first, and only they take filters and paging.
+export const listQuery = z
+  .object({
+    scope: z.enum(["open", "closed"]).default("open"),
+    status: z.enum(CLOSED_STATUSES).optional(),
+    category: z.enum(HELP_CATEGORIES).optional(),
+    cursor: objectId("cursor").optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .superRefine((query, ctx) => {
+    if (query.scope !== "open") return;
+    for (const key of ["status", "category", "cursor", "limit"] as const) {
+      if (query[key] !== undefined) {
+        ctx.addIssue({ code: "custom", path: [key], message: "only comes with scope=closed" });
+      }
+    }
+  })
+  .transform((query) => ({ ...query, limit: query.limit ?? 50 })) satisfies z.ZodType<ListQuery>;
 
 const note = z.string().trim().max(LIMITS.NOTE).optional();
 

@@ -48,9 +48,14 @@ export function rankTeams(covering: CoveringTeam[], openCounts: Map<string, numb
   return { suggestedId: best?.team.id ?? null, options, none };
 }
 
+// For an open request. It does not count against the team it already has:
+// keeping that team takes no new place (changeStatus and assign skip the
+// check for it too).
 const suggestFor = async (request: HelpRequestDoc) => {
   const covering = await teamRepo.findCovering(request.location, request.category);
   const openCounts = await helpRequestRepo.countOpenByTeam(covering.map((team) => team._id));
+  const own = request.teamId && String(request.teamId);
+  if (own && openCounts.has(own)) openCounts.set(own, openCounts.get(own)! - 1);
   return rankTeams(covering, openCounts);
 };
 
@@ -76,7 +81,7 @@ const update = async (id: string, input: Partial<TeamInput>) => {
   const team = await teamRepo.updateById(id, changes);
   if (!team) throw new NotFoundError("Team not found").withCode(ERROR_CODES.TEAM_NOT_FOUND);
   const openCounts = await helpRequestRepo.countOpenByTeam([team._id]);
-  return toTeamDto(team, openCounts.get(id) ?? 0);
+  return toTeamDto(team, openCounts.get(String(team._id)) ?? 0);
 };
 
 // The team, when it may take one more request: it exists, is active and has
@@ -93,7 +98,7 @@ const ensureCanTake = async (teamId: string): Promise<TeamDoc> => {
       .withCode(ERROR_CODES.TEAM_UNAVAILABLE)
       .withDetails({ reason });
   if (!team.active) throw unavailable("inactive");
-  const open = (await helpRequestRepo.countOpenByTeam([team._id])).get(teamId) ?? 0;
+  const open = (await helpRequestRepo.countOpenByTeam([team._id])).get(String(team._id)) ?? 0;
   if (open >= team.capacity) throw unavailable("full");
   return team;
 };
