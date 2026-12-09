@@ -72,11 +72,11 @@ test("a missing or malformed x-client-id is refused before any lookup", async ()
   assert.equal(lookup.mock.calls.length, 0);
 });
 
-test("no stored session answers 404", async () => {
+test("no stored session answers 401", async () => {
   vi.spyOn(keyTokenService, "findByUserID").mockResolvedValue(null);
   const req: Partial<Request> = { headers: { "x-client-id": ID }, cookies: { accessToken: token() } };
 
-  assert.equal((await run(req))?.status, 404);
+  assert.equal((await run(req))?.status, 401);
 });
 
 test("a token issued for another account is refused", async () => {

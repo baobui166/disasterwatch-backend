@@ -12,6 +12,15 @@ const ERROR_CODES = {
   REQUEST_NOT_FOUND: "REQUEST_NOT_FOUND",
   // The request is no longer being handled (completed, rejected or cancelled).
   REQUEST_NOT_OPEN: "REQUEST_NOT_OPEN",
+  // An admin asked for a change of status the lifecycle does not allow from
+  // the status they named (details.from, details.to).
+  TRANSITION_NOT_ALLOWED: "TRANSITION_NOT_ALLOWED",
+  // The request is no longer in the status the admin saw: someone else
+  // changed it first (details.status is what it is now).
+  REQUEST_STATUS_CHANGED: "REQUEST_STATUS_CHANGED",
+  TEAM_NOT_FOUND: "TEAM_NOT_FOUND",
+  // The team cannot take the request (details.reason: "inactive" or "full").
+  TEAM_UNAVAILABLE: "TEAM_UNAVAILABLE",
 } as const satisfies Record<string, string>;
 
 export default ERROR_CODES;

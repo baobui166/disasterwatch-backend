@@ -4,7 +4,6 @@ import { asyncHandler } from "../helper/asyncHandler.ts";
 import { isObjectId } from "../helper/objectId.ts";
 import {
   AuthFailureError,
-  NotFoundError,
   ForbiddenError,
 } from "../core/error.response.ts";
 import keyTokenService from "../services/keyToken.service.ts";
@@ -99,8 +98,11 @@ export async function verifySession(
   }
 
   const keyStore = await keyTokenService.findByUserID(userId, "publicKey");
+  // No stored session (logged out, or the account was removed): the caller
+  // is not authenticated, so 401 -- the client then refreshes, fails, and
+  // forgets the session instead of being stuck on a "not found".
   if (!keyStore) {
-    throw new NotFoundError("Session not found. Please log in again");
+    throw new AuthFailureError("Session not found. Please log in again");
   }
 
   if (!accessToken) throw new AuthFailureError("Missing access token");

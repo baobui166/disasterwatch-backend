@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { HelpRequestDoc } from "../model/helpRequest.model.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
+import { toHelpRequestDto } from "./helpRequest.dto.ts";
 import service, { blurLocation, type NewRequestInput } from "./helpRequest.service.ts";
 
 const USER_ID = new Types.ObjectId().toHexString();
@@ -55,6 +56,11 @@ const stored = (over: Partial<HelpRequestDoc> = {}): HelpRequestDoc => ({
   publicLocation: { type: "Point", coordinates: [107.594, 16.466] },
   status: "pending",
   assignedTo: null,
+  teamId: null,
+  assignedBy: null,
+  assignedAt: null,
+  rejectReason: null,
+  duplicateOf: null,
   statusHistory: [{ status: "pending", by: new Types.ObjectId(USER_ID), at: new Date() }],
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -69,7 +75,7 @@ test("stores the real place, a blurred one and the first status", async () => {
   const create = vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
   mockUser("0987654321");
 
-  const dto = await service.create(USER_ID, INPUT);
+  const dto = toHelpRequestDto(await service.create(USER_ID, INPUT));
 
   const saved = create.mock.calls[0][0];
   expect(saved.location).toEqual({ type: "Point", coordinates: [107.5909, 16.4637] });

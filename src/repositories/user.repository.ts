@@ -29,6 +29,14 @@ const setRoleByEmail = (email: string, role: Role) =>
     .lean<UserDoc>()
     .exec();
 
+// Names to show for these accounts, by id: the name, or the email when the
+// account has none.
+const findNamesByIds = async (ids: Types.ObjectId[]): Promise<Record<string, string>> => {
+  if (!ids.length) return {};
+  const users = await UserModel.find({ _id: { $in: ids } }).select("name email").lean<UserDoc[]>().exec();
+  return Object.fromEntries(users.map((user) => [String(user._id), user.name || user.email]));
+};
+
 // One object, so tests can replace a function on it (an ES module's own
 // exports cannot be patched).
 export default {
@@ -38,4 +46,5 @@ export default {
   create,
   updateById,
   setRoleByEmail,
+  findNamesByIds,
 };

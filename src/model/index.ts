@@ -7,3 +7,4 @@ import "./keyToken.model.ts";
 import "./disasterEvent.model.ts";
 import "./syncStatus.model.ts";
 import "./helpRequest.model.ts";
+import "./team.model.ts";

@@ -7,7 +7,13 @@ import { ErrorResponse } from "../core/error.response.ts";
 import myLogger from "../logger/myLogger.log.ts";
 import type { DisasterEventDoc } from "../model/disasterEvent.model.ts";
 import { toEventDto } from "../services/event.service.ts";
-import type { HelpRequestDto } from "../services/helpRequest.service.ts";
+import type { HelpRequestDoc } from "../model/helpRequest.model.ts";
+import type { TeamDoc } from "../model/team.model.ts";
+import {
+  type TeamDto,
+  toAdminRequestDto,
+  toHelpRequestDto,
+} from "../services/helpRequest.dto.ts";
 
 // Realtime (Socket.IO), project-spec section 9. Every client joins `public`.
 // A client that sends its user id (`auth.userId`, the same id as the
@@ -98,13 +104,24 @@ export function publishEvents({
   if (updated.length) io.to(ROOMS.public).emit("event:updated", updated.map(toEventDto));
 }
 
+// The admins' events carry the admins' view of a request (notes, ids) and are
+// named apart from the sender's, so an admin who also sent a request never
+// mixes the two views up.
+
 // A help request just sent, in full, for the admins (project-spec section 9).
-export function publishNewRequest(request: HelpRequestDto): void {
-  io?.to(ROOMS.admin).emit("request:new", request);
+export function publishNewRequest(request: HelpRequestDoc): void {
+  io?.to(ROOMS.admin).emit("admin:request:new", toAdminRequestDto(request));
 }
 
-// A request changed status: its sender (every tab they have open) and the
-// admins hear of it.
-export function publishRequestUpdated(senderId: string, request: HelpRequestDto): void {
-  io?.to([ROOMS.user(senderId), ROOMS.admin]).emit("request:updated", request);
+// A request changed (status, or the team sent): its sender, in every tab they
+// have open, gets their view of it, and the admins theirs.
+export function publishRequestChanged(request: HelpRequestDoc, team: TeamDoc | null): void {
+  if (!io) return;
+  io.to(ROOMS.user(String(request.userId))).emit("request:updated", toHelpRequestDto(request, team));
+  io.to(ROOMS.admin).emit("admin:request:updated", toAdminRequestDto(request));
+}
+
+// A team was added or edited.
+export function publishTeamChanged(team: TeamDto): void {
+  io?.to(ROOMS.admin).emit("admin:team:updated", team);
 }
