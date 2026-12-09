@@ -1,25 +1,18 @@
 import type { Request, Response } from "express";
 import { CREATED, OK } from "../core/success.response.ts";
-import {
-  publishRequestChanged,
-  publishTeamChanged,
-} from "../realtime/socket.ts";
+import { disconnectUser, publishRequestChanged, publishTeamChanged } from "../realtime/socket.ts";
 import adminRequestService, {
   type ListQuery,
   type StatusInput,
 } from "../services/adminRequest.service.ts";
-import adminUserService, {
-  type UserListQuery,
-} from "../services/adminUser.service.ts";
+import adminUserService, { type BanInput, type UserListQuery } from "../services/adminUser.service.ts";
 import { toAdminRequestDto } from "../services/helpRequest.dto.ts";
 import teamService, { type TeamInput } from "../services/team.service.ts";
 
 // Behind `authentication` and `requireRole("admin")`, so `req.user` is an admin.
 
 const listRequests = async (req: Request, res: Response) => {
-  const metadata = await adminRequestService.list(
-    req.validatedQuery as ListQuery,
-  );
+  const metadata = await adminRequestService.list(req.validatedQuery as ListQuery);
   new OK({ metadata }).send(res);
 };
 
@@ -53,28 +46,31 @@ const listTeams = async (_req: Request, res: Response) => {
 };
 
 const createTeam = async (req: Request, res: Response) => {
-  const team = await teamService.create(
-    req.user!.userId,
-    req.body as TeamInput,
-  );
+  const team = await teamService.create(req.user!.userId, req.body as TeamInput);
   publishTeamChanged(team);
   new CREATED({ metadata: { team } }).send(res);
 };
 
 const updateTeam = async (req: Request, res: Response) => {
-  const team = await teamService.update(
-    String(req.params.id),
-    req.body as Partial<TeamInput>,
-  );
+  const team = await teamService.update(String(req.params.id), req.body as Partial<TeamInput>);
   publishTeamChanged(team);
   new OK({ metadata: { team } }).send(res);
 };
 
 const listUsers = async (req: Request, res: Response) => {
-  const metadata = await adminUserService.list(
-    req.validatedQuery as UserListQuery,
-  );
+  const metadata = await adminUserService.list(req.validatedQuery as UserListQuery);
   new OK({ metadata }).send(res);
+};
+
+// Blocking cuts the account's open tabs off at once; the refused requests
+// reach their sender and the other admins like any other refusal.
+const setBan = async (req: Request, res: Response) => {
+  const input = req.body as BanInput;
+  const userId = String(req.params.id);
+  const { user, rejected } = await adminUserService.setBan(req.user!.userId, userId, input);
+  for (const { doc, team } of rejected) publishRequestChanged(doc, team);
+  if (input.banned) disconnectUser(userId);
+  new OK({ metadata: { user, rejected: rejected.length } }).send(res);
 };
 
 export default {
@@ -86,4 +82,5 @@ export default {
   createTeam,
   updateTeam,
   listUsers,
+  setBan,
 };

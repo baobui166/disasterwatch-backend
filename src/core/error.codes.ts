@@ -21,6 +21,9 @@ const ERROR_CODES = {
   TEAM_NOT_FOUND: "TEAM_NOT_FOUND",
   // The team cannot take the request (details.reason: "inactive" or "full").
   TEAM_UNAVAILABLE: "TEAM_UNAVAILABLE",
+  USER_NOT_FOUND: "USER_NOT_FOUND",
+  // Admins, the one asking included, are never blocked or unblocked here.
+  CANNOT_BAN_ADMIN: "CANNOT_BAN_ADMIN",
 } as const satisfies Record<string, string>;
 
 export default ERROR_CODES;

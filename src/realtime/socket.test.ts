@@ -10,7 +10,7 @@ import { createTokenPair } from "../authentication/authUtils.ts";
 import type { DisasterEventDoc } from "../model/disasterEvent.model.ts";
 import userModel from "../model/user.model.ts";
 import keyTokenService from "../services/keyToken.service.ts";
-import { closeRealtime, initRealtime, publishEvents } from "./socket.ts";
+import { closeRealtime, disconnectUser, initRealtime, publishEvents } from "./socket.ts";
 
 const ID = "a".repeat(24);
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
@@ -139,6 +139,20 @@ test("the server drops the socket when its access token runs out", async () => {
   await connected(client);
   const reason = await new Promise((resolve) => client.once("disconnect", resolve));
   expect(reason).toBe("io server disconnect");
+});
+
+test("a blocked user's open sockets are closed, and no one else's", async () => {
+  account({ role: "citizen" });
+  const client = open({ userId: ID, accessToken: token() });
+  const guest = open();
+  await Promise.all([connected(client), connected(guest)]);
+  await settle();
+  const closed = new Promise((resolve) => client.once("disconnect", resolve));
+
+  disconnectUser(ID);
+
+  await expect(closed).resolves.toBe("io server disconnect");
+  expect(guest.connected).toBe(true);
 });
 
 test("every client gets new and revised events, in the API's shape", async () => {
