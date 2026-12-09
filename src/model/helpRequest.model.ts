@@ -123,5 +123,7 @@ helpRequestSchema.index({ status: 1, createdAt: -1 });
 helpRequestSchema.index({ userId: 1, createdAt: -1 });
 // How much work each team has (the team chooser counts it on every request).
 helpRequestSchema.index({ teamId: 1, status: 1 });
+// The stats page picks requests by when they were sent, whatever their status.
+helpRequestSchema.index({ createdAt: -1 });
 
 export default model(DOCUMENT_NAME, helpRequestSchema);

@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import HelpRequestModel, { type RequestStatus } from "../model/helpRequest.model.ts";
+import HelpRequestModel, { type HelpRequestDoc, type RequestStatus } from "../model/helpRequest.model.ts";
 import { connect, disconnect, skip } from "../testing/db.ts";
 import repo, { type NewHelpRequest } from "./helpRequest.repository.ts";
 
@@ -156,5 +156,58 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
     expect(String(found[0]._id)).toBe(String(near._id));
     expect(found[0].distanceM).toBeGreaterThan(100);
     expect(found[0].distanceM).toBeLessThan(120);
+  });
+
+  test("counts what was sent in the window, by status, need, reason and Vietnamese day", async () => {
+    const MIN = 60_000;
+    // A request sent at `createdAt` whose status moved as `steps` says, `[status, minutes after sending]`.
+    const sent = (createdAt: string, steps: [RequestStatus, number][], extra: Partial<HelpRequestDoc> = {}) => {
+      const at0 = new Date(createdAt).getTime();
+      const [status] = steps.at(-1)!;
+      return {
+        ...request(owner, status),
+        statusHistory: steps.map(([s, m]) => ({ status: s, by: owner, at: new Date(at0 + m * MIN) })),
+        rejectReason: null,
+        createdAt: new Date(at0),
+        updatedAt: new Date(at0),
+        ...extra,
+      };
+    };
+    const day = "2026-12-03T01:00:00Z"; // 08:00 on 3/12 in Vietnam
+    // Written straight to the collection: Mongoose would stamp createdAt with the time of the test.
+    await HelpRequestModel.collection.insertMany([
+      sent(day, [["pending", 0], ["verified", 10], ["completed", 70]]), // A
+      sent(day, [["pending", 0], ["verified", 20], ["rejected", 30]], { rejectReason: "incorrect" }), // B
+      sent(day, [["pending", 0], ["verified", 15], ["completed", 75]]), // E
+      sent("2026-12-03T17:30:00Z", [["pending", 0]], { category: "medical" }), // C: 00:30 on 4/12 in Vietnam
+      sent("2026-12-01T00:00:00Z", [["pending", 0], ["cancelled", 5]]), // D: before the window
+    ]);
+
+    const row = await repo.statsBetween(new Date("2026-12-02T17:00:00Z"), new Date("2026-12-09T03:17:00Z"), "day");
+    expect(row.total).toBe(4);
+    expect(row.byStatus).toEqual({ completed: 2, rejected: 1, pending: 1 });
+    expect(row.byCategory).toEqual({ food: 3, medical: 1 });
+    expect(row.rejectedByReason).toEqual({ incorrect: 1 });
+    // Sent → verified: 10, 15, 20 min. Verified → done: only A and E, both 60 min (B was refused).
+    expect(row.medians).toEqual({ toVerifiedMs: 15 * MIN, toCompletedMs: 60 * MIN });
+    expect(row.series.map((s) => [s.start.toISOString(), s.completed, s.closedOther, s.open, s.verified])).toEqual([
+      ["2026-12-02T17:00:00.000Z", 2, 1, 0, 3],
+      ["2026-12-03T17:00:00.000Z", 0, 0, 1, 0],
+    ]);
+    expect(row.series[0].medianToVerifiedMs).toBe(15 * MIN);
+    expect(row.series[1].medianToVerifiedMs).toBeNull();
+    expect(await repo.countCreatedBetween(new Date("2026-11-25T17:00:00Z"), new Date("2026-12-02T17:00:00Z"))).toBe(1);
+  });
+
+  test("a window with nothing sent is all zeros and no medians", async () => {
+    const row = await repo.statsBetween(new Date("2026-12-02T17:00:00Z"), new Date("2026-12-09T03:17:00Z"), "day");
+    expect(row).toEqual({
+      total: 0,
+      byStatus: {},
+      byCategory: {},
+      rejectedByReason: {},
+      medians: { toVerifiedMs: null, toCompletedMs: null },
+      series: [],
+    });
   });
 });
