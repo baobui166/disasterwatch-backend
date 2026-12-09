@@ -13,6 +13,7 @@ import {
   statusBody,
   updateTeamBody,
 } from "../validations/admin.validation.ts";
+import { userListQuery } from "../validations/adminUser.validation.ts";
 
 // The coordinators' dashboard (project-spec module D, docs/admin-dashboard-flow.md).
 // Admins only: the role is read from the database on every request.
@@ -42,11 +43,21 @@ router.patch(
 );
 
 router.get("/teams", asyncHandler(adminController.listTeams));
-router.post("/teams", validate({ body: createTeamBody }), asyncHandler(adminController.createTeam));
+router.post(
+  "/teams",
+  validate({ body: createTeamBody }),
+  asyncHandler(adminController.createTeam),
+);
 router.patch(
   "/teams/:id",
   validate({ params: idParams, body: updateTeamBody }),
   asyncHandler(adminController.updateTeam),
+);
+
+router.get(
+  "/users",
+  validate({ query: userListQuery }),
+  asyncHandler(adminController.listUsers),
 );
 
 export default router;

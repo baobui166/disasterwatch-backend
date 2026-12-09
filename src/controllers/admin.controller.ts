@@ -1,17 +1,25 @@
 import type { Request, Response } from "express";
 import { CREATED, OK } from "../core/success.response.ts";
-import { publishRequestChanged, publishTeamChanged } from "../realtime/socket.ts";
+import {
+  publishRequestChanged,
+  publishTeamChanged,
+} from "../realtime/socket.ts";
 import adminRequestService, {
   type ListQuery,
   type StatusInput,
 } from "../services/adminRequest.service.ts";
+import adminUserService, {
+  type UserListQuery,
+} from "../services/adminUser.service.ts";
 import { toAdminRequestDto } from "../services/helpRequest.dto.ts";
 import teamService, { type TeamInput } from "../services/team.service.ts";
 
 // Behind `authentication` and `requireRole("admin")`, so `req.user` is an admin.
 
 const listRequests = async (req: Request, res: Response) => {
-  const metadata = await adminRequestService.list(req.validatedQuery as ListQuery);
+  const metadata = await adminRequestService.list(
+    req.validatedQuery as ListQuery,
+  );
   new OK({ metadata }).send(res);
 };
 
@@ -45,15 +53,37 @@ const listTeams = async (_req: Request, res: Response) => {
 };
 
 const createTeam = async (req: Request, res: Response) => {
-  const team = await teamService.create(req.user!.userId, req.body as TeamInput);
+  const team = await teamService.create(
+    req.user!.userId,
+    req.body as TeamInput,
+  );
   publishTeamChanged(team);
   new CREATED({ metadata: { team } }).send(res);
 };
 
 const updateTeam = async (req: Request, res: Response) => {
-  const team = await teamService.update(String(req.params.id), req.body as Partial<TeamInput>);
+  const team = await teamService.update(
+    String(req.params.id),
+    req.body as Partial<TeamInput>,
+  );
   publishTeamChanged(team);
   new OK({ metadata: { team } }).send(res);
 };
 
-export default { listRequests, requestDetail, changeStatus, assign, listTeams, createTeam, updateTeam };
+const listUsers = async (req: Request, res: Response) => {
+  const metadata = await adminUserService.list(
+    req.validatedQuery as UserListQuery,
+  );
+  new OK({ metadata }).send(res);
+};
+
+export default {
+  listRequests,
+  requestDetail,
+  changeStatus,
+  assign,
+  listTeams,
+  createTeam,
+  updateTeam,
+  listUsers,
+};
