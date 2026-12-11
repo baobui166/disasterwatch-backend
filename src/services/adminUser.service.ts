@@ -32,8 +32,11 @@ export interface UserListQuery {
 }
 
 const list = async (query: UserListQuery) => {
-  const { users, total } = await userRepo.listForAdmin(query);
-  return { users: users.map(toAdminUserDto), total, page: query.page };
+  const [{ users, total }, accounts] = await Promise.all([
+    userRepo.listForAdmin(query),
+    userRepo.countAccounts(),
+  ]);
+  return { users: users.map(toAdminUserDto), total, page: query.page, accounts };
 };
 
 export interface BanInput {
