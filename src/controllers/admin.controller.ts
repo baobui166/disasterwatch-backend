@@ -5,8 +5,10 @@ import adminRequestService, {
   type ListQuery,
   type StatusInput,
 } from "../services/adminRequest.service.ts";
+import adminStatsService from "../services/adminStats.service.ts";
 import adminUserService, { type BanInput, type UserListQuery } from "../services/adminUser.service.ts";
 import { toAdminRequestDto } from "../services/helpRequest.dto.ts";
+import type { StatsRange } from "../services/statsWindow.ts";
 import teamService, { type TeamInput } from "../services/team.service.ts";
 
 // Behind `authentication` and `requireRole("admin")`, so `req.user` is an admin.
@@ -74,6 +76,12 @@ const setBan = async (req: Request, res: Response) => {
   new OK({ metadata: { user, rejected: rejected.length } }).send(res);
 };
 
+const stats = async (req: Request, res: Response) => {
+  const { range } = req.validatedQuery as { range: StatsRange };
+  const metadata = await adminStatsService.stats(range);
+  new OK({ metadata }).send(res);
+};
+
 export default {
   listRequests,
   requestDetail,
@@ -84,4 +92,5 @@ export default {
   updateTeam,
   listUsers,
   setBan,
+  stats,
 };

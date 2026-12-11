@@ -5,6 +5,7 @@ import HelpRequestModel, {
   type HelpCategory,
   type HelpRequestDoc,
   OPEN_STATUSES,
+  type RejectReason,
   type RequestStatus,
   type StatusChange,
 } from "../model/helpRequest.model.ts";
@@ -179,6 +180,102 @@ const findNearbyOpen = (place: GeoPoint, exceptId: Types.ObjectId, meters: numbe
     { $limit: limit },
   ]).exec();
 
+export interface StatsBucket {
+  start: Date;
+  completed: number;
+  closedOther: number;
+  open: number;
+  verified: number;
+  medianToVerifiedMs: number | null;
+}
+
+export interface StatsRow {
+  total: number;
+  byStatus: Partial<Record<RequestStatus, number>>;
+  byCategory: Partial<Record<HelpCategory, number>>;
+  rejectedByReason: Partial<Record<RejectReason, number>>;
+  medians: { toVerifiedMs: number | null; toCompletedMs: number | null };
+  // Only the buckets something was sent in, oldest first.
+  series: StatsBucket[];
+}
+
+type Counted<K> = { _id: K; n: number }[];
+
+// When a request first reached `status`, from its history.
+const firstAt = (status: RequestStatus) => ({
+  $first: {
+    $map: { input: { $filter: { input: "$statusHistory", cond: { $eq: ["$$this.status", status] } } }, in: "$$this.at" },
+  },
+});
+
+const median = (field: string) => ({ $median: { input: field, method: "approximate" as const } });
+const countIf = (cond: object) => ({ $sum: { $cond: [cond, 1, 0] } });
+const tally = <K extends string>(rows: Counted<K | null>) =>
+  Object.fromEntries(rows.filter((row) => row._id !== null).map((row) => [row._id, row.n])) as Partial<Record<K, number>>;
+
+// The requests sent in [from, to), counted for the admin stats page. Days and
+// hours are Vietnamese ones. A median skips requests that never reached the
+// later step: refused after verifying counts towards sent → verified only.
+const statsBetween = async (from: Date, to: Date, bucket: "hour" | "day"): Promise<StatsRow> => {
+  const [facet] = await HelpRequestModel.aggregate<{
+    byStatus: Counted<RequestStatus>;
+    byCategory: Counted<HelpCategory>;
+    rejectedByReason: Counted<RejectReason | null>;
+    medians: { toVerifiedMs: number | null; toCompletedMs: number | null }[];
+    series: (Omit<StatsBucket, "start"> & { _id: Date })[];
+  }>([
+    { $match: { createdAt: { $gte: from, $lt: to } } },
+    { $addFields: { verifiedAt: firstAt("verified"), completedAt: firstAt("completed") } },
+    {
+      $addFields: {
+        // $subtract gives null when either date is missing.
+        toVerified: { $subtract: ["$verifiedAt", "$createdAt"] },
+        toCompleted: { $subtract: ["$completedAt", "$verifiedAt"] },
+        bucket: { $dateTrunc: { date: "$createdAt", unit: bucket, timezone: "Asia/Ho_Chi_Minh" } },
+      },
+    },
+    {
+      $facet: {
+        byStatus: [{ $group: { _id: "$status", n: { $sum: 1 } } }],
+        byCategory: [{ $group: { _id: "$category", n: { $sum: 1 } } }],
+        rejectedByReason: [{ $match: { status: "rejected" } }, { $group: { _id: "$rejectReason", n: { $sum: 1 } } }],
+        medians: [
+          { $group: { _id: null, toVerifiedMs: median("$toVerified"), toCompletedMs: median("$toCompleted") } },
+        ],
+        series: [
+          {
+            $group: {
+              _id: "$bucket",
+              completed: countIf({ $eq: ["$status", "completed"] }),
+              closedOther: countIf({ $in: ["$status", ["rejected", "cancelled"]] }),
+              open: countIf({ $in: ["$status", OPEN_STATUSES] }),
+              verified: countIf({ $ne: ["$toVerified", null] }),
+              medianToVerifiedMs: median("$toVerified"),
+            },
+          },
+          { $sort: { _id: 1 } },
+        ],
+      },
+    },
+  ]).exec();
+  const byStatus = tally(facet.byStatus);
+  return {
+    total: facet.byStatus.reduce((sum, row) => sum + row.n, 0),
+    byStatus,
+    byCategory: tally(facet.byCategory),
+    rejectedByReason: tally(facet.rejectedByReason),
+    medians: {
+      toVerifiedMs: facet.medians[0]?.toVerifiedMs ?? null,
+      toCompletedMs: facet.medians[0]?.toCompletedMs ?? null,
+    },
+    series: facet.series.map(({ _id, ...counts }) => ({ start: _id, ...counts })),
+  };
+};
+
+// How many requests were sent in [from, to): the previous period on the stats page.
+const countCreatedBetween = (from: Date, to: Date) =>
+  HelpRequestModel.countDocuments({ createdAt: { $gte: from, $lt: to } }).exec();
+
 // One object, so tests can replace a function on it (an ES module's own
 // exports cannot be patched).
 export default {
@@ -197,4 +294,6 @@ export default {
   countOpenByTeam,
   countsByUser,
   findNearbyOpen,
+  statsBetween,
+  countCreatedBetween,
 };

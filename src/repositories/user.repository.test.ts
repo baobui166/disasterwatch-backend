@@ -73,4 +73,9 @@ describe.skipIf(Boolean(skip))("user repository: the admins' list", () => {
     expect((await repo.listForAdmin({ page: 9, limit: 2 })).users).toEqual([]);
     expect((await repo.setBanned(viet._id, false))?.isBanned).toBe(false);
   });
+
+  test("counts every account and the blocked ones", async () => {
+    await repo.setBanned(viet._id, true);
+    expect(await repo.countAccounts()).toEqual({ total: 3, banned: 1 });
+  });
 });

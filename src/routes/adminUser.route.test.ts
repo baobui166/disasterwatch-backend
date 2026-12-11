@@ -55,6 +55,7 @@ afterEach(() => {
 
 test("admins list users, filtered and paged", async () => {
   const list = vi.spyOn(userRepo, "listForAdmin").mockResolvedValue({ users: [row()], total: 1 });
+  vi.spyOn(userRepo, "countAccounts").mockResolvedValue({ total: 1284, banned: 3 });
   const res = await signedIn(request(app).get(`${API}/users?q=binh&banned=true&page=2`));
   expect(res.status).toBe(200);
   expect(list).toHaveBeenCalledWith({
@@ -66,6 +67,8 @@ test("admins list users, filtered and paged", async () => {
   expect(res.body.metadata).toMatchObject({
     total: 1,
     page: 2,
+    // Every account, whatever the filter.
+    accounts: { total: 1284, banned: 3 },
     users: [
       {
         id: String(VIET),
@@ -80,6 +83,7 @@ test("admins list users, filtered and paged", async () => {
 
 test("an empty search is no search", async () => {
   const list = vi.spyOn(userRepo, "listForAdmin").mockResolvedValue({ users: [], total: 0 });
+  vi.spyOn(userRepo, "countAccounts").mockResolvedValue({ total: 0, banned: 0 });
   await signedIn(request(app).get(`${API}/users?q=%20%20`));
   expect(list).toHaveBeenCalledWith({ page: 1, limit: 50 });
 });

@@ -140,6 +140,15 @@ const listForAdmin = async ({
   return { users: result.users, total: result.total[0]?.n ?? 0 };
 };
 
+// Every account and the blocked ones, whatever the list is filtered by.
+const countAccounts = async () => {
+  const [total, banned] = await Promise.all([
+    UserModel.countDocuments({}).exec(),
+    UserModel.countDocuments({ isBanned: true }).exec(),
+  ]);
+  return { total, banned };
+};
+
 // Blocks or unblocks the account; null when there is none.
 const setBanned = (userId: UserId, isBanned: boolean) =>
   UserModel.findByIdAndUpdate(userId, { $set: { isBanned } }, { returnDocument: "after" })
@@ -157,5 +166,6 @@ export default {
   setRoleByEmail,
   findNamesByIds,
   listForAdmin,
+  countAccounts,
   setBanned,
 };
