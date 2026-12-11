@@ -14,7 +14,8 @@
     "db:down": "docker compose down",
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "make-admin": "tsx src/scripts/make-admin.ts",
-    "migrate:users": "tsx src/scripts/migrate-users.ts"
+    "migrate:users": "tsx src/scripts/migrate-users.ts",
+    "seed:demo": "tsx src/scripts/seed-demo.ts"
   },
   "keywords": [],
   "author": "",

@@ -40,6 +40,7 @@ API dùng transaction nên MongoDB phải là replica set. `docker-compose.yml` 
 | `npm run db:up` | Bật MongoDB và chờ tới khi ghi được. Lần đầu tự khởi tạo replica set. |
 | `npm run db:down` | Tắt container, **giữ** dữ liệu. |
 | `npm run db:reset` | Tắt và **xoá hết** dữ liệu, rồi bật lại DB trống. |
+| `npm run seed:demo` | Thêm 60 tài khoản demo (email đuôi `@demo.disasterwatch.vn`, không đăng nhập được) và yêu cầu hỗ trợ trong 60 ngày qua, để trang Thống kê, Người dùng và bảng điều phối có dữ liệu. Chạy lại thì thay dữ liệu demo cũ; `-- --reset` chỉ xoá. Không đụng tới dữ liệu khác, không chạy khi `NODE_ENV=production`. |
 
 DB này chỉ nghe trên `127.0.0.1:27017` và không có mật khẩu, nên chỉ dùng để phát triển. Xem dữ liệu bằng MongoDB Compass với chuỗi `mongodb://localhost:27017/?directConnection=true`.
 
