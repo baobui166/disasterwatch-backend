@@ -108,3 +108,13 @@ test("a source whose last attempt failed is not ok", async () => {
   const res = await request(app).get("/api/v1/events/meta/last-sync");
   expect(res.body.metadata.sources[1]).toMatchObject({ source: "gdacs", ok: false });
 });
+
+test("every events route counts against the wide per-IP ceiling", async () => {
+  vi.spyOn(eventRepo, "list").mockResolvedValue([]);
+  vi.spyOn(eventRepo, "findById").mockResolvedValue(null);
+  vi.spyOn(statusRepo, "findAll").mockResolvedValue([]);
+  for (const path of ["/api/v1/events", "/api/v1/events/meta/last-sync", `/api/v1/events/${new Types.ObjectId()}`]) {
+    const res = await request(app).get(path);
+    expect(res.headers["ratelimit-limit"], path).toBe("3000");
+  }
+});

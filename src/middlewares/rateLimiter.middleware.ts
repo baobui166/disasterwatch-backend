@@ -68,6 +68,14 @@ export const apiIpErrorLimiter = makeLimiter(300, FIFTEEN_MINUTES, {
   requestWasSuccessful: requestWasSuccessfulForIp,
 });
 
+// The public disaster map (/events): one wide ceiling per IP, against scripts
+// that fetch in a loop. Wide because a whole mobile network can share one IP
+// (CGNAT), and during a disaster everyone opens the map at once. One viewer
+// makes about 10-40 requests in 15 minutes (the sync status every 2 minutes,
+// refreshes on new events, filters, details), so 3000 leaves room for about a
+// hundred people on one IP and stops a loop of 4 requests a second in minutes.
+export const publicEventsIpLimiter = makeLimiter(3000, FIFTEEN_MINUTES);
+
 // ---- Tier 2: sensitive zones ----
 
 // 60, not lower: a whole team signing in at once may share one IP.
