@@ -4,9 +4,22 @@ import { login, register } from "./auth.validation.ts";
 
 const EMAIL = "an.nguyen@gmail.com";
 const parse = (password: string, email = EMAIL) =>
-  register.body.safeParse({ name: "An", email, password });
+  register.body.safeParse({ name: "An", email, password, phone: "0912345678" });
 const failsOnPassword = (result: ReturnType<typeof parse>) =>
   !result.success && result.error.issues.some((i) => i.path[0] === "password");
+
+test("a phone number is required, Vietnamese, and stored in one form", () => {
+  const withPhone = (phone?: string) =>
+    register.body.safeParse({ name: "An", email: EMAIL, password: "Demo@123", phone });
+  const failsOnPhone = (result: ReturnType<typeof withPhone>) =>
+    !result.success && result.error.issues.some((i) => i.path[0] === "phone");
+  assert.ok(failsOnPhone(withPhone()));
+  assert.ok(failsOnPhone(withPhone("")));
+  assert.ok(failsOnPhone(withPhone("12345")));
+  const parsed = withPhone("+84 912 345 678");
+  assert.ok(parsed.success);
+  assert.equal(parsed.data.phone, "0912345678");
+});
 
 test("accepts a password with all four kinds of character", () => {
   assert.ok(parse("Demo@123").success);

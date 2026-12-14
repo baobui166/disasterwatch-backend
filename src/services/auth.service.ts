@@ -72,7 +72,7 @@ const issueSession = async (
   return tokens;
 };
 
-const register = async ({ name, email, password, phone = "" }: RegisterInput) => {
+const register = async ({ name, email, password, phone }: RegisterInput) => {
   const existed = await userRepo.findByEmail(email);
   if (existed) throw new BadRequestError("Email is already in use");
 
