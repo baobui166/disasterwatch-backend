@@ -74,7 +74,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `REFRESH_TOKEN_EXPIRES_IN` | không | `1d` | Thời hạn refresh token. |
 | `COOKIE_SAMESITE` | không | `strict` | `strict`, `lax` hoặc `none`. Dùng `none` khi frontend và backend khác site. |
 | `RATE_LIMIT_OBSERVE` | không | | `true`: chỉ ghi log "sẽ chặn", không chặn thật. |
-| `TEST_MONGODB_URI` | không | | Replica set cho test có dùng DB. Không đặt thì các test đó được bỏ qua. |
+| `TEST_MONGODB_URI` | không | | Replica set cho test có dùng DB. `.env.example` đã điền sẵn MongoDB của Docker. Để trống thì các test đó được bỏ qua. |
 | `SYNC_ENABLED` | không | `true` | `false` tắt đồng bộ dữ liệu thiên tai (ví dụ khi làm việc không có mạng). |
 | `USGS_SYNC_INTERVAL` | không | `2m` | Chu kỳ đồng bộ động đất từ USGS (định dạng `ms`). |
 | `GDACS_SYNC_INTERVAL` | không | `10m` | Chu kỳ đồng bộ bão, lũ, núi lửa, cháy rừng, hạn hán từ GDACS. |
@@ -205,7 +205,7 @@ Ví dụ module `report` (báo cáo sự cố):
    router.post("/", authentication, apiUserLimiter, validate(reportValidation.create), asyncHandler(reportController.create));
    ```
    rồi gắn vào `src/routes/index.ts`: `router.use("/reports", reportRouter);`
-7. **Test** đặt cạnh file được test, tên `*.test.ts`, viết bằng Vitest. Test gọi API thì dùng Supertest với `app` (xem `routes/auth.route.test.ts`). Test cần DB thật dùng `src/testing/db.ts` và bỏ qua khi thiếu `TEST_MONGODB_URI`.
+7. **Test** đặt cạnh file được test, tên `*.test.ts`, viết bằng Vitest. Test gọi API thì dùng Supertest với `app` (xem `routes/auth.route.test.ts`). Test cần DB thật dùng `src/testing/db.ts`: chạy khi có `TEST_MONGODB_URI` (từ `.env` hoặc dòng lệnh), bỏ qua khi không có.
 
 ## Test
 
@@ -213,11 +213,8 @@ Ví dụ module `report` (báo cáo sự cố):
 npm test
 ```
 
-Test dùng DB thật chạy trên chính MongoDB của Docker. Mỗi lần chạy, test tự tạo một database riêng (`disasterwatch_test_<pid>`) rồi xoá đi, không đụng vào database `disasterwatch`. `npm test` không đọc `.env`, nên phải đặt biến này ngay trên dòng lệnh:
+Test dùng DB thật chạy trên chính MongoDB của Docker, nên bật nó trước (`npm run db:up`). Mỗi lần chạy, test tự tạo một database riêng (`disasterwatch_test_<pid>`) rồi xoá đi, không đụng vào database `disasterwatch`.
 
-```bash
-npm run db:up
-TEST_MONGODB_URI="mongodb://localhost:27017/?directConnection=true" npm test
-```
+`npm test` lấy `TEST_MONGODB_URI` từ `.env`, và chỉ lấy đúng biến này: các biến khác trong `.env` (giới hạn, rate limit, pepper) không ảnh hưởng tới test. Biến đặt trên dòng lệnh thì được ưu tiên, kể cả khi để rỗng (`TEST_MONGODB_URI= npm test` bỏ qua các test dùng DB). Nếu Docker chưa chạy, các test này báo lỗi sau vài giây kèm lời nhắc `npm run db:up`, chứ không lặng lẽ bỏ qua. Muốn bỏ qua chúng thì để trống biến này trong `.env`.
 
 **Không bao giờ** trỏ `TEST_MONGODB_URI` vào Atlas.
