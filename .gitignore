@@ -8,3 +8,6 @@ src/logs/
 coverage/
 *.log
 dist/
+
+# CodeGraph index (local)
+.codegraph/
