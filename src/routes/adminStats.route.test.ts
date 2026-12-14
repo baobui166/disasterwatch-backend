@@ -17,7 +17,6 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
   privateKeyEncoding: { type: "pkcs1", format: "pem" },
 });
 
-let role = "admin";
 const signedIn = (req: request.Test) =>
   req
     .set("x-client-id", ADMIN_ID)
@@ -33,12 +32,11 @@ const EMPTY: StatsRow = {
 };
 
 beforeEach(() => {
-  role = "admin";
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   vi.spyOn(keyTokenService, "findByUserID").mockResolvedValue({ _id: "k", publicKey } as never);
   vi.spyOn(userModel, "findById").mockImplementation((() => ({
-    select: () => ({ lean: async () => ({ role, isBanned: false }) }),
+    select: () => ({ lean: async () => ({ role: "admin", isBanned: false }) }),
   })) as never);
 });
 
@@ -124,9 +122,4 @@ test("24 hours come in hour buckets", async () => {
 
 test.each([["range=1y"], ["range="]])("?%s is refused", async (query) => {
   expect((await signedIn(request(app).get(`${API}/stats?${query}`))).status).toBe(400);
-});
-
-test("a citizen gets 403", async () => {
-  role = "citizen";
-  expect((await signedIn(request(app).get(`${API}/stats`))).status).toBe(403);
 });

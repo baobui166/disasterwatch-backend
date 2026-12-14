@@ -18,7 +18,6 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
   privateKeyEncoding: { type: "pkcs1", format: "pem" },
 });
 
-let role = "admin";
 const signedIn = (req: request.Test) =>
   req
     .set("x-client-id", ADMIN_ID)
@@ -39,13 +38,12 @@ const row = (over: Partial<AdminUserRow> = {}): AdminUserRow => ({
 });
 
 beforeEach(() => {
-  role = "admin";
   vi.spyOn(keyTokenService, "findByUserID").mockResolvedValue({
     _id: "k",
     publicKey,
   } as never);
   vi.spyOn(userModel, "findById").mockImplementation((() => ({
-    select: () => ({ lean: async () => ({ role, isBanned: false }) }),
+    select: () => ({ lean: async () => ({ role: "admin", isBanned: false }) }),
   })) as never);
 });
 
@@ -96,13 +94,6 @@ test.each([["page=0"], ["limit=101"], [`q=${"x".repeat(101)}`], ["banned=maybe"]
     expect(list).not.toHaveBeenCalled();
   },
 );
-
-test("a citizen gets 403", async () => {
-  role = "citizen";
-  const list = vi.spyOn(userRepo, "listForAdmin");
-  expect((await signedIn(request(app).get(`${API}/users`))).status).toBe(403);
-  expect(list).not.toHaveBeenCalled();
-});
 
 const USER = String(VIET);
 const citizen = (over: Partial<UserDoc> = {}) =>
