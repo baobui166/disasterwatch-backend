@@ -1,9 +1,9 @@
 import { z } from "zod";
 import LIMITS from "../core/limits.ts";
 import { isObjectId } from "../helper/objectId.ts";
-import { normalizeVnPhone } from "../helper/phone.ts";
 import { HELP_CATEGORIES, URGENCIES } from "../model/helpRequest.model.ts";
 import type { NewRequestInput } from "../services/helpRequest.service.ts";
+import { vnPhone } from "./phone.ts";
 
 const requiredText = (max: number) => z.string().trim().min(1).max(max);
 
@@ -13,17 +13,7 @@ export const createHelpRequestBody = z.object({
   urgency: z.enum(URGENCIES),
   description: requiredText(LIMITS.DESCRIPTION),
   contactName: requiredText(LIMITS.PERSON_NAME),
-  contactPhone: z
-    .string()
-    .max(LIMITS.PHONE)
-    .transform((raw, ctx) => {
-      const phone = normalizeVnPhone(raw);
-      if (!phone) {
-        ctx.addIssue({ code: "custom", message: "must be a Vietnamese phone number" });
-        return z.NEVER;
-      }
-      return phone;
-    }),
+  contactPhone: vnPhone,
   location: z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
