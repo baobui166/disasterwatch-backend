@@ -92,7 +92,7 @@ export const teamUnavailable = (reason: "inactive" | "busy") =>
 // busy with another one. Checked just before the request is given to it, to
 // answer early with the reason. Two admins sending the same free team at the
 // same moment both pass here; the unique index on help requests then lets
-// only one of them through (see `teamIsBusy`).
+// only one of them through (see `busyIfTaken` in adminRequest.service.ts).
 const ensureCanTake = async (teamId: string): Promise<TeamDoc> => {
   const team = await teamRepo.findById(teamId);
   if (!team) throw new NotFoundError("Team not found").withCode(ERROR_CODES.TEAM_NOT_FOUND);
