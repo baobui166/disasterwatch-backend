@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { type ClientSession, Types } from "mongoose";
 import HelpRequestModel, {
   CLOSED_STATUSES,
   type GeoPoint,
@@ -28,20 +28,19 @@ export type RequestChanges = Partial<
 >;
 export type NearbyRequest = HelpRequestDoc & { distanceM: number };
 
-const create = async (payload: NewHelpRequest): Promise<HelpRequestDoc> =>
-  (await HelpRequestModel.create(payload)).toObject<HelpRequestDoc>();
-
-// The account's requests still being handled.
-const countOpenByUser = (userId: UserId) =>
-  HelpRequestModel.countDocuments({ userId, status: { $in: OPEN_STATUSES } }).exec();
-
-// The sender's requests still being handled, oldest first.
-// Takes back a request that should not have been stored (its account was
-// blocked while it was on the way).
-const deleteById = async (id: string | Types.ObjectId) => {
-  await HelpRequestModel.deleteOne({ _id: id }).exec();
+// `session` lets the write join a transaction (see helper/withTransaction.ts).
+const create = async (payload: NewHelpRequest, session?: ClientSession): Promise<HelpRequestDoc> => {
+  const [doc] = await HelpRequestModel.create([payload], { session: session ?? null });
+  return doc.toObject<HelpRequestDoc>();
 };
 
+// The account's requests still being handled.
+const countOpenByUser = (userId: UserId, session?: ClientSession) =>
+  HelpRequestModel.countDocuments({ userId, status: { $in: OPEN_STATUSES } })
+    .session(session ?? null)
+    .exec();
+
+// The sender's requests still being handled, oldest first.
 const listOpenByUser = (userId: UserId) =>
   HelpRequestModel.find({ userId, status: { $in: OPEN_STATUSES } })
     .sort({ createdAt: 1, _id: 1 })
@@ -282,7 +281,6 @@ export default {
   create,
   countOpenByUser,
   listOpenByUser,
-  deleteById,
   listByUser,
   findByIdForUser,
   cancelOpen,
