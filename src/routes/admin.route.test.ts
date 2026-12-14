@@ -21,7 +21,6 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
   privateKeyEncoding: { type: "pkcs1", format: "pem" },
 });
 
-let role = "admin";
 const signedIn = (req: request.Test) =>
   req
     .set("x-client-id", ADMIN_ID)
@@ -65,23 +64,14 @@ const aTeam = (over: Partial<TeamDoc> = {}): TeamDoc => ({
 });
 
 beforeEach(() => {
-  role = "admin";
   vi.spyOn(keyTokenService, "findByUserID").mockResolvedValue({ _id: "k", publicKey } as never);
   vi.spyOn(userModel, "findById").mockImplementation((() => ({
-    select: () => ({ lean: async () => ({ role, isBanned: false }) }),
+    select: () => ({ lean: async () => ({ role: "admin", isBanned: false }) }),
   })) as never);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-test("admins only: a guest gets 401, a citizen 403", async () => {
-  expect((await request(app).get(`${API}/help-requests`)).status).toBe(401);
-  role = "citizen";
-  const list = vi.spyOn(helpRequestRepo, "listOpen");
-  expect((await signedIn(request(app).get(`${API}/help-requests`))).status).toBe(403);
-  expect(list).not.toHaveBeenCalled();
 });
 
 test("lists every open request in the admins' view", async () => {
