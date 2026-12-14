@@ -123,6 +123,17 @@ helpRequestSchema.index({ status: 1, createdAt: -1 });
 helpRequestSchema.index({ userId: 1, createdAt: -1 });
 // How much work each team has (the team chooser counts it on every request).
 helpRequestSchema.index({ teamId: 1, status: 1 });
+// A team handles one request at a time (decided 2026-12-14): a second open
+// request for the same team is refused by the database itself, so two admins
+// sending the same team at the same moment cannot both succeed.
+helpRequestSchema.index(
+  { teamId: 1 },
+  {
+    unique: true,
+    name: "one_open_request_per_team",
+    partialFilterExpression: { teamId: { $type: "objectId" }, status: { $in: [...OPEN_STATUSES] } },
+  },
+);
 // The stats page picks requests by when they were sent, whatever their status.
 helpRequestSchema.index({ createdAt: -1 });
 

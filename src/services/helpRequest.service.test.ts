@@ -1,10 +1,16 @@
 import { Types } from "mongoose";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { HelpRequestDoc } from "../model/helpRequest.model.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
 import { toHelpRequestDto } from "./helpRequest.dto.ts";
 import service, { blurLocation, type NewRequestInput } from "./helpRequest.service.ts";
+
+// No database here: the transaction runs its work once, with a stand-in
+// session. helpRequest.service.db.test.ts runs the real one.
+vi.mock("../helper/withTransaction.ts", () => ({
+  withTransaction: (work: (ctx: object) => unknown) => work({ session: "test-session", after: [] }),
+}));
 
 const USER_ID = new Types.ObjectId().toHexString();
 const INPUT: NewRequestInput = {
@@ -67,8 +73,14 @@ const stored = (over: Partial<HelpRequestDoc> = {}): HelpRequestDoc => ({
   ...over,
 });
 
-const mockUser = (phone: string) =>
-  vi.spyOn(userRepo, "findById").mockResolvedValue({ _id: new Types.ObjectId(USER_ID), phone } as never);
+const mockUser = (phone: string, isBanned = false) =>
+  vi
+    .spyOn(userRepo, "lockForNewRequest")
+    .mockResolvedValue({ _id: new Types.ObjectId(USER_ID), phone, isBanned } as never);
+
+beforeEach(() => {
+  mockUser("0987654321");
+});
 
 test("stores the real place, a blurred one and the first status", async () => {
   vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
@@ -101,6 +113,26 @@ test("refuses a sixth open request with OPEN_REQUESTS_LIMIT", async () => {
   expect(create).not.toHaveBeenCalled();
 });
 
+test("an account blocked while its request was on the way stores nothing: 403", async () => {
+  mockUser("0987654321", true);
+  const count = vi.spyOn(helpRequestRepo, "countOpenByUser");
+  const create = vi.spyOn(helpRequestRepo, "create");
+
+  await expect(service.create(USER_ID, INPUT)).rejects.toMatchObject({ status: 403 });
+  expect(count).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+});
+
+test("counts and stores inside the account's transaction", async () => {
+  const count = vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  const create = vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
+
+  await service.create(USER_ID, INPUT);
+  expect(userRepo.lockForNewRequest).toHaveBeenCalledWith(USER_ID, "test-session");
+  expect(count).toHaveBeenCalledWith(USER_ID, "test-session");
+  expect(create.mock.calls[0][1]).toBe("test-session");
+});
+
 test("an account without a phone number keeps the one given", async () => {
   vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
   vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
@@ -108,7 +140,7 @@ test("an account without a phone number keeps the one given", async () => {
   const update = vi.spyOn(userRepo, "updateById").mockResolvedValue(null);
 
   await service.create(USER_ID, INPUT);
-  expect(update).toHaveBeenCalledWith(USER_ID, { phone: "0912345678" });
+  expect(update).toHaveBeenCalledWith(USER_ID, { phone: "0912345678" }, "test-session");
 });
 
 test("an account's own phone number is never replaced", async () => {

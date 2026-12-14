@@ -11,7 +11,6 @@ const team = (name: string, kmNorth: number, radiusKm: number, over: Partial<New
   base: { type: "Point", coordinates: [107.6, 16.47 + kmNorth / 111.2] },
   radiusKm,
   categories: ["evacuation"],
-  capacity: 3,
   active: true,
   createdBy: new Types.ObjectId(),
   ...over,
@@ -40,9 +39,9 @@ describe.skipIf(Boolean(skip))("team repository", () => {
 
   test("updates only the fields given and validates them", async () => {
     const created = await repo.create(team("Vỹ Dạ", 1, 5));
-    const updated = await repo.updateById(String(created._id), { capacity: 4 });
-    expect(updated).toMatchObject({ name: "Vỹ Dạ", capacity: 4 });
-    await expect(repo.updateById(String(created._id), { capacity: 0 })).rejects.toThrow();
+    const updated = await repo.updateById(String(created._id), { radiusKm: 4 });
+    expect(updated).toMatchObject({ name: "Vỹ Dạ", radiusKm: 4 });
+    await expect(repo.updateById(String(created._id), { radiusKm: 0 })).rejects.toThrow();
     expect(await repo.findByIds([created._id])).toHaveLength(1);
     expect(await repo.findByIds([])).toEqual([]);
   });

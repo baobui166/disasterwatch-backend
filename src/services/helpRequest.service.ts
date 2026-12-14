@@ -8,6 +8,7 @@ import type {
   HelpRequestDoc,
   Urgency,
 } from "../model/helpRequest.model.ts";
+import { withTransaction } from "../helper/withTransaction.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import teamRepo from "../repositories/team.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
@@ -50,42 +51,44 @@ export function blurLocation({ lat, lng }: LatLng, random: () => number = Math.r
 // given here, as the form tells the sender. Gives the stored request: the
 // controller answers the sender with one view of it and tells the admins with another.
 //
-// ponytail: two requests sent at the very same moment can both pass the count
-// and leave the account one over its limit. The per-account rate limit keeps
-// that small; a counter on the user would close it if it ever matters.
-const create = async (userId: string, input: NewRequestInput): Promise<HelpRequestDoc> => {
-  const open = await helpRequestRepo.countOpenByUser(userId);
-  if (open >= MAX_OPEN_REQUESTS_PER_USER) {
-    throw new ConflictRequestError("This account already has the most open requests it may have")
-      .withCode(ERROR_CODES.OPEN_REQUESTS_LIMIT)
-      .withDetails({ limit: MAX_OPEN_REQUESTS_PER_USER });
-  }
+// One transaction, started by taking the account's lock: two requests sent at
+// the same moment from one account take turns, so the second counts the
+// first and the limit holds exactly. A block landing at the same moment takes
+// turns with it too: either it comes first and the request is refused, or the
+// request is stored first and the block's refusal pass finds it.
+const create = (userId: string, input: NewRequestInput): Promise<HelpRequestDoc> =>
+  withTransaction(async ({ session }) => {
+    const user = await userRepo.lockForNewRequest(userId, session);
+    if (!user || user.isBanned) {
+      throw new ForbiddenError("Your account has been blocked. Please contact support.");
+    }
 
-  const sender = new Types.ObjectId(userId);
-  const doc = await helpRequestRepo.create({
-    userId: sender,
-    category: input.category,
-    urgency: input.urgency,
-    description: input.description,
-    contactName: input.contactName,
-    contactPhone: input.contactPhone,
-    location: toPoint(input.location),
-    publicLocation: blurLocation(input.location),
-    status: "pending",
-    statusHistory: [{ status: "pending", by: sender, at: new Date() }],
+    const open = await helpRequestRepo.countOpenByUser(userId, session);
+    if (open >= MAX_OPEN_REQUESTS_PER_USER) {
+      throw new ConflictRequestError("This account already has the most open requests it may have")
+        .withCode(ERROR_CODES.OPEN_REQUESTS_LIMIT)
+        .withDetails({ limit: MAX_OPEN_REQUESTS_PER_USER });
+    }
+
+    const sender = new Types.ObjectId(userId);
+    const doc = await helpRequestRepo.create(
+      {
+        userId: sender,
+        category: input.category,
+        urgency: input.urgency,
+        description: input.description,
+        contactName: input.contactName,
+        contactPhone: input.contactPhone,
+        location: toPoint(input.location),
+        publicLocation: blurLocation(input.location),
+        status: "pending",
+        statusHistory: [{ status: "pending", by: sender, at: new Date() }],
+      },
+      session,
+    );
+    if (!user.phone) await userRepo.updateById(userId, { phone: input.contactPhone }, session);
+    return doc;
   });
-
-  // Read after storing: a block that landed while the request was on the way
-  // is seen here, or else the block's own refusal pass finds the request.
-  const user = await userRepo.findById(userId);
-  if (!user || user.isBanned) {
-    await helpRequestRepo.deleteById(doc._id);
-    throw new ForbiddenError("Your account has been blocked. Please contact support.");
-  }
-  if (!user.phone) await userRepo.updateById(userId, { phone: input.contactPhone });
-
-  return doc;
-};
 
 // The account's own requests, newest first, each with the team on its way,
 // and how many may be open at once.

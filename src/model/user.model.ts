@@ -10,7 +10,9 @@ export const ROLES = ["citizen", "volunteer", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 
 // project-spec section 8.1. `lastLoginAt` is ours: set at sign-in and sign-up
-// (not on token refresh), null = never signed in.
+// (not on token refresh), null = never signed in. `requestLock` is ours too:
+// bumped by every new help request, so that two sent at once from one account
+// take turns (see userRepo.lockForNewRequest). Its value means nothing.
 const userSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, maxlength: LIMITS.EMAIL },
@@ -20,6 +22,7 @@ const userSchema = new Schema(
     role: { type: String, enum: ROLES, default: "citizen" },
     isBanned: { type: Boolean, default: false },
     lastLoginAt: { type: Date, default: null },
+    requestLock: { type: Number, default: 0 },
   },
   {
     timestamps: true,

@@ -6,12 +6,12 @@ const DOCUMENT_NAME = "Team";
 const COLLECTION_NAME = "Teams";
 
 export const TEAM_RADIUS_KM = { min: 0.5, max: 200 } as const;
-export const TEAM_CAPACITY = { min: 1, max: 50 } as const;
 
 // A rescue or relief team the admins send to requests (admin-dashboard-flow
-// 5.6). What the team chooser needs: where it is based, how far it goes, which
-// needs it takes and how many at once. Teams are never deleted, only switched
-// off, so the requests they handled keep pointing at them.
+// 5.6). What the team chooser needs: where it is based, how far it goes and
+// which needs it takes. A team handles one request at a time (decided
+// 2026-12-14): see the unique index on help requests. Teams are never deleted,
+// only switched off, so the requests they handled keep pointing at them.
 export interface TeamDoc {
   _id: Types.ObjectId;
   name: string;
@@ -19,7 +19,6 @@ export interface TeamDoc {
   base: GeoPoint;
   radiusKm: number;
   categories: HelpCategory[];
-  capacity: number;
   active: boolean;
   createdBy: Types.ObjectId;
   createdAt: Date;
@@ -42,7 +41,6 @@ const teamSchema = new Schema(
     },
     radiusKm: { type: Number, required: true, min: TEAM_RADIUS_KM.min, max: TEAM_RADIUS_KM.max },
     categories: { type: [{ type: String, enum: HELP_CATEGORIES }], required: true },
-    capacity: { type: Number, required: true, min: TEAM_CAPACITY.min, max: TEAM_CAPACITY.max },
     active: { type: Boolean, default: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },

@@ -10,6 +10,11 @@ import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
 import keyTokenService from "../services/keyToken.service.ts";
 
+// No database here: the transaction runs its work once, with no session.
+vi.mock("../helper/withTransaction.ts", () => ({
+  withTransaction: (work: (ctx: object) => unknown) => work({ session: undefined, after: [] }),
+}));
+
 const API = "/api/v1/help-requests";
 const USER_ID = new Types.ObjectId().toHexString();
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
@@ -61,7 +66,7 @@ beforeEach(() => {
   vi.spyOn(userModel, "findById").mockImplementation((() => ({
     select: () => ({ lean: async () => ({ role: "citizen", isBanned: false }) }),
   })) as never);
-  vi.spyOn(userRepo, "findById").mockResolvedValue({ phone: "0987654321" } as never);
+  vi.spyOn(userRepo, "lockForNewRequest").mockResolvedValue({ phone: "0987654321" } as never);
 });
 
 afterEach(() => {
@@ -92,17 +97,14 @@ test("sends a request: trimmed text, one phone format, 201 with the request", as
   });
 });
 
-test("an account blocked while its request was on the way: the request is taken back, 403", async () => {
-  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
-  const doc = stored({});
-  vi.spyOn(helpRequestRepo, "create").mockResolvedValue(doc);
-  vi.spyOn(userRepo, "findById").mockResolvedValue({ phone: "0987654321", isBanned: true } as never);
-  const remove = vi.spyOn(helpRequestRepo, "deleteById").mockResolvedValue(undefined);
+test("an account blocked while its request was on the way: nothing is stored, 403", async () => {
+  const create = vi.spyOn(helpRequestRepo, "create");
+  vi.spyOn(userRepo, "lockForNewRequest").mockResolvedValue({ phone: "0987654321", isBanned: true } as never);
 
   const res = await signedIn(request(app).post(API)).send(BODY);
 
   expect(res.status).toBe(403);
-  expect(remove).toHaveBeenCalledWith(doc._id);
+  expect(create).not.toHaveBeenCalled();
 });
 
 test.each([

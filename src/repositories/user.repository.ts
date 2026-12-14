@@ -25,6 +25,19 @@ const updateById = (userId: UserId, update: Partial<UserDoc>, session?: ClientSe
     { returnDocument: "after", runValidators: true, session: session ?? undefined },
   ).lean<UserDoc>().exec();
 
+// Called first in the transaction that stores a new help request; gives the
+// account as it is now (null when it is gone). The write is the point: while
+// this transaction is open, a second one doing the same for this account hits
+// a write conflict and MongoDB runs it again once the first has finished, so
+// each counts the account's open requests after the other has stored its own.
+// A plain read would not do this: two transactions may read the same document.
+const lockForNewRequest = (userId: UserId, session: ClientSession) =>
+  UserModel.findByIdAndUpdate(
+    userId,
+    { $inc: { requestLock: 1 } },
+    { returnDocument: "after", session },
+  ).lean<UserDoc>().exec();
+
 // Gives the account with this email a role; null when there is none.
 const setRoleByEmail = (email: string, role: Role) =>
   UserModel.findOneAndUpdate({ email }, { $set: { role } }, { returnDocument: "after" })
@@ -163,6 +176,7 @@ export default {
   findById,
   create,
   updateById,
+  lockForNewRequest,
   setRoleByEmail,
   findNamesByIds,
   listForAdmin,
