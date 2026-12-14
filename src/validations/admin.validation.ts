@@ -1,7 +1,6 @@
 import { z } from "zod";
 import LIMITS from "../core/limits.ts";
 import { isObjectId } from "../helper/objectId.ts";
-import { normalizeVnPhone } from "../helper/phone.ts";
 import {
   CLOSED_STATUSES,
   HELP_CATEGORIES,
@@ -11,6 +10,7 @@ import {
 import { TEAM_RADIUS_KM } from "../model/team.model.ts";
 import type { ListQuery, StatusInput } from "../services/adminRequest.service.ts";
 import type { TeamInput } from "../services/team.service.ts";
+import { vnPhone } from "./phone.ts";
 
 const objectId = (what?: string) =>
   z.string().refine(isObjectId, { message: what ? `Invalid ${what} id` : "Invalid id" });
@@ -62,21 +62,9 @@ export const statusBody = z
 // PATCH /admin/help-requests/:id/assign: a team, or null for none.
 export const assignBody = z.object({ teamId: objectId("team").nullable() });
 
-const phone = z
-  .string()
-  .max(LIMITS.PHONE)
-  .transform((raw, ctx) => {
-    const normalized = normalizeVnPhone(raw);
-    if (!normalized) {
-      ctx.addIssue({ code: "custom", message: "must be a Vietnamese phone number" });
-      return z.NEVER;
-    }
-    return normalized;
-  });
-
 const teamFields = {
   name: z.string().trim().min(1).max(LIMITS.TEAM_NAME),
-  leaderPhone: phone,
+  leaderPhone: vnPhone,
   base: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
   radiusKm: z.number().min(TEAM_RADIUS_KM.min).max(TEAM_RADIUS_KM.max),
   categories: z

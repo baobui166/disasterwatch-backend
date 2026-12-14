@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 const API = "/api/v1/auth";
-const NEW_USER = { name: "An", email: "an@example.com", password: "Strong@Pass1" };
+const NEW_USER = { name: "An", email: "an@example.com", password: "Strong@Pass1", phone: "0912 345 678" };
 
 const cookieValue = (res: request.Response, name: string) => {
   const raw = res.get("Set-Cookie") ?? [];
@@ -87,6 +87,7 @@ test("register → me → refresh → a reused refresh token kills the session",
   expect(reg.status).toBe(201);
   expect(reg.body.metadata.user.email).toBe(NEW_USER.email);
   expect(reg.body.metadata.user.role).toBe("citizen");
+  expect(reg.body.metadata.user.phone).toBe("0912345678");
   expect(reg.body.metadata.user).not.toHaveProperty("passwordHash");
   const id = reg.body.metadata.user._id;
   const oldRefresh = cookieValue(reg, "refreshToken");

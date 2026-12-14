@@ -1,5 +1,6 @@
 import { z } from "zod";
 import LIMITS from "../core/limits.ts";
+import { vnPhone } from "./phone.ts";
 
 // Keep in sync with the password check in the frontend.
 export const passwordIssue = (password: string, email?: string): string | null => {
@@ -32,7 +33,9 @@ export const register = {
         .string()
         .min(8, "Password must be at least 8 characters")
         .max(100),
-      phone: z.string().trim().max(LIMITS.PHONE).optional(),
+      // Required (decided 2026-12-14): the teams call it back. Accounts made
+      // before then may have none, and keep the first help request's number.
+      phone: vnPhone,
     })
     .superRefine(({ password, email }, ctx) => {
       const message = passwordIssue(password, email);

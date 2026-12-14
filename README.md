@@ -103,7 +103,7 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | Method | Đường dẫn | Cần đăng nhập | Ghi chú |
 | --- | --- | --- | --- |
 | GET | `/health` | | Trả `{status: "ok"}`. Không ghi log, không tính giới hạn. |
-| POST | `/auth/register` | | `{name, email, password, phone?}`. Mật khẩu ≥ 8 ký tự, có chữ thường, chữ hoa, số, ký hiệu, không chứa email. |
+| POST | `/auth/register` | | `{name, email, password, phone}`. Mật khẩu ≥ 8 ký tự, có chữ thường, chữ hoa, số, ký hiệu, không chứa email. SĐT bắt buộc, dạng Việt Nam (10 số bắt đầu bằng 0, hoặc +84), lưu thành `0xxxxxxxxx`. Tài khoản tạo trước 14/12/2026 có thể chưa có SĐT; lần gửi yêu cầu hỗ trợ đầu tiên sẽ lưu số vào tài khoản. |
 | POST | `/auth/login` | | `{email, password, remember?}`. Không có `remember` thì cookie mất khi đóng trình duyệt. |
 | POST | `/auth/refresh-token` | | Cần header `x-client-id` và cookie `refreshToken`. Dùng lại refresh token cũ sẽ huỷ cả phiên. |
 | POST | `/auth/logout` | có | |
