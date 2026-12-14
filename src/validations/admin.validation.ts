@@ -8,7 +8,7 @@ import {
   OPEN_STATUSES,
   REJECT_REASONS,
 } from "../model/helpRequest.model.ts";
-import { TEAM_CAPACITY, TEAM_RADIUS_KM } from "../model/team.model.ts";
+import { TEAM_RADIUS_KM } from "../model/team.model.ts";
 import type { ListQuery, StatusInput } from "../services/adminRequest.service.ts";
 import type { TeamInput } from "../services/team.service.ts";
 
@@ -83,7 +83,6 @@ const teamFields = {
     .array(z.enum(HELP_CATEGORIES))
     .min(1)
     .transform((list) => [...new Set(list)]),
-  capacity: z.number().int().min(TEAM_CAPACITY.min).max(TEAM_CAPACITY.max),
   active: z.boolean(),
 };
 

@@ -55,7 +55,6 @@ export const toTeamDto = (team: TeamDoc, openCount = 0) => ({
   base: latLng(team.base),
   radiusKm: team.radiusKm,
   categories: team.categories,
-  capacity: team.capacity,
   active: team.active,
   openCount,
 });

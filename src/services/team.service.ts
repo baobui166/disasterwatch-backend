@@ -14,7 +14,6 @@ export interface TeamInput {
   base: LatLng;
   radiusKm: number;
   categories: HelpCategory[];
-  capacity: number;
   active: boolean;
 }
 
@@ -24,36 +23,31 @@ export interface TeamOption {
 }
 
 // Why no team was suggested: none reaches the place with this kind of need,
-// or every one that does is already at its limit.
-export type NoTeamReason = "none_in_range" | "all_full";
+// or every one that does is busy with another request.
+export type NoTeamReason = "none_in_range" | "all_busy";
 
 // The team chooser (admin-dashboard-flow 5.6): of the teams that cover the
-// place, the nearest one with room, the least work for its size breaking a
-// tie. Every covering team is listed, best first, full ones last.
+// place, the nearest free one. A team handles one request at a time, and is
+// free again once that request is closed. Every covering team is listed, best
+// first, busy ones last.
 //
-// `ownTeamId` is the team the request already has: the request is among its
-// open ones, but keeping it there takes no new place (changeStatus and
-// assign skip the check for it too), so it is weighed without it. Its
-// openCount still shows the real number.
+// `ownTeamId` is the team the request already has: that team is busy with
+// this very request, so it counts as free for it (changeStatus and assign
+// skip the check for it too). Its openCount still shows the real number.
 export function rankTeams(
   covering: CoveringTeam[],
   openCounts: Map<string, number>,
   ownTeamId: string | null = null,
 ) {
-  const taken = ({ team }: TeamOption) => team.openCount - (team.id === ownTeamId ? 1 : 0);
-  const isFull = (option: TeamOption) => taken(option) >= option.team.capacity;
-  const load = (option: TeamOption) => taken(option) / option.team.capacity;
+  const isBusy = ({ team }: TeamOption) => team.openCount - (team.id === ownTeamId ? 1 : 0) > 0;
   const options: TeamOption[] = covering
     .map((team) => ({
       team: toTeamDto(team, openCounts.get(String(team._id)) ?? 0),
       distanceM: Math.round(team.distanceM),
     }))
-    .sort(
-      (a, b) =>
-        Number(isFull(a)) - Number(isFull(b)) || a.distanceM - b.distanceM || load(a) - load(b),
-    );
-  const best = options.find((option) => !isFull(option));
-  const none: NoTeamReason | null = best ? null : options.length ? "all_full" : "none_in_range";
+    .sort((a, b) => Number(isBusy(a)) - Number(isBusy(b)) || a.distanceM - b.distanceM);
+  const best = options.find((option) => !isBusy(option));
+  const none: NoTeamReason | null = best ? null : options.length ? "all_busy" : "none_in_range";
   return { suggestedId: best?.team.id ?? null, options, none };
 }
 
@@ -89,22 +83,22 @@ const update = async (id: string, input: Partial<TeamInput>) => {
   return toTeamDto(team, openCounts.get(String(team._id)) ?? 0);
 };
 
-// The team, when it may take one more request: it exists, is active and has
-// room. Checked just before the request is given to it.
-//
-// ponytail: two admins giving the last free place of a team at the very same
-// moment can leave it one over. Its limit is a guide for the admins, not a
-// hard rule, so the check is not made atomic.
+export const teamUnavailable = (reason: "inactive" | "busy") =>
+  new ConflictRequestError("This team cannot take the request")
+    .withCode(ERROR_CODES.TEAM_UNAVAILABLE)
+    .withDetails({ reason });
+
+// The team, when it may take the request: it exists, is active and is not
+// busy with another one. Checked just before the request is given to it, to
+// answer early with the reason. Two admins sending the same free team at the
+// same moment both pass here; the unique index on help requests then lets
+// only one of them through (see `teamIsBusy`).
 const ensureCanTake = async (teamId: string): Promise<TeamDoc> => {
   const team = await teamRepo.findById(teamId);
   if (!team) throw new NotFoundError("Team not found").withCode(ERROR_CODES.TEAM_NOT_FOUND);
-  const unavailable = (reason: "inactive" | "full") =>
-    new ConflictRequestError("This team cannot take the request")
-      .withCode(ERROR_CODES.TEAM_UNAVAILABLE)
-      .withDetails({ reason });
-  if (!team.active) throw unavailable("inactive");
+  if (!team.active) throw teamUnavailable("inactive");
   const open = (await helpRequestRepo.countOpenByTeam([team._id])).get(String(team._id)) ?? 0;
-  if (open >= team.capacity) throw unavailable("full");
+  if (open > 0) throw teamUnavailable("busy");
   return team;
 };
 

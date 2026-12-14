@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { isDuplicateKey } from "../helper/duplicateKey.ts";
 import ERROR_CODES from "../core/error.codes.ts";
 import { BadRequestError, ConflictRequestError, NotFoundError } from "../core/error.response.ts";
 import {
@@ -14,7 +15,7 @@ import helpRequestRepo, { type RequestChanges } from "../repositories/helpReques
 import teamRepo from "../repositories/team.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
 import { toAdminRequestDto } from "./helpRequest.dto.ts";
-import teamService from "./team.service.ts";
+import teamService, { teamUnavailable } from "./team.service.ts";
 
 // The admins' side of help requests (admin-dashboard-flow).
 
@@ -139,6 +140,13 @@ const explainMiss = async (id: string, code: string): Promise<never> => {
 
 const teamOf = (doc: HelpRequestDoc) => (doc.teamId ? teamRepo.findById(doc.teamId) : null);
 
+// The database refused a second open request for the team: another admin sent
+// it to a different request a moment ago (see the index on help requests).
+const busyIfTaken = (error: unknown): never => {
+  if (isDuplicateKey(error, "one_open_request_per_team")) throw teamUnavailable("busy");
+  throw error;
+};
+
 // An admin verifies (and may send a team in the same step), refuses with a
 // reason, or marks a request done. `from` is the status the admin saw: if it
 // has moved on, nothing changes and they are told what it is now.
@@ -182,7 +190,7 @@ const changeStatus = async (adminId: string, id: string, input: StatusInput): Pr
     ...(input.reason && { reason: input.reason }),
     ...(input.note && { note: input.note }),
   };
-  const doc = await helpRequestRepo.transition(id, from, change, changes);
+  const doc = await helpRequestRepo.transition(id, from, change, changes).catch(busyIfTaken);
   if (!doc) return explainMiss(id, ERROR_CODES.REQUEST_STATUS_CHANGED);
   return { doc, team: await teamOf(doc) };
 };
@@ -198,7 +206,7 @@ const assign = async (adminId: string, id: string, teamId: string | null): Promi
     teamId ? new Types.ObjectId(teamId) : null,
     new Types.ObjectId(adminId),
     new Date(),
-  );
+  ).catch(busyIfTaken);
   if (!doc) return explainMiss(id, ERROR_CODES.REQUEST_NOT_OPEN);
   return { doc, team: await teamOf(doc) };
 };

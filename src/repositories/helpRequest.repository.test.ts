@@ -119,15 +119,27 @@ describe.skipIf(Boolean(skip))("helpRequest repository", () => {
   });
 
   test("counts each team's open requests, and each sender's requests", async () => {
-    const [a, b] = [new Types.ObjectId(), new Types.ObjectId()];
-    for (const [status, team] of [["pending", a], ["verified", a], ["completed", a], ["verified", b], ["rejected", null]] as const) {
+    const [a, b, idle] = [new Types.ObjectId(), new Types.ObjectId(), new Types.ObjectId()];
+    for (const [status, team] of [["pending", a], ["completed", a], ["verified", b], ["completed", idle], ["rejected", null]] as const) {
       const doc = await repo.create(request(owner, status));
       if (team) await HelpRequestModel.updateOne({ _id: doc._id }, { teamId: team });
     }
     const all = await repo.countOpenByTeam();
-    expect([all.get(String(a)), all.get(String(b))]).toEqual([2, 1]);
+    expect([all.get(String(a)), all.get(String(b)), all.has(String(idle))]).toEqual([1, 1, false]);
     expect([...(await repo.countOpenByTeam([b])).keys()]).toEqual([String(b)]);
-    expect(await repo.countsByUser(owner)).toEqual({ total: 5, open: 3, rejected: 1 });
+    expect(await repo.countsByUser(owner)).toEqual({ total: 5, open: 2, rejected: 1 });
+  });
+
+  test("a team holds one open request at most; closed ones do not count", async () => {
+    const team = new Types.ObjectId();
+    const give = async (status: "pending" | "verified" | "completed") =>
+      HelpRequestModel.updateOne({ _id: (await repo.create(request(owner, status)))._id }, { teamId: team });
+
+    await give("completed");
+    await give("completed");
+    await give("verified");
+    await expect(give("pending")).rejects.toMatchObject({ code: 11000 });
+    await expect(HelpRequestModel.updateMany({}, { teamId: null })).resolves.toBeTruthy();
   });
 
   test("lists open requests and closed ones newest first, closed by page", async () => {

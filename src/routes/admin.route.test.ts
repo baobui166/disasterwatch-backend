@@ -57,7 +57,6 @@ const aTeam = (over: Partial<TeamDoc> = {}): TeamDoc => ({
   base: { type: "Point", coordinates: [107.62, 16.46] },
   radiusKm: 5,
   categories: ["evacuation", "medical"],
-  capacity: 3,
   active: true,
   createdBy: new Types.ObjectId(ADMIN_ID),
   createdAt: new Date(),
@@ -132,7 +131,7 @@ test("the detail brings the sender, nearby requests, names and a suggested team"
   vi.spyOn(helpRequestRepo, "findNearbyOpen").mockResolvedValue([{ ...stored(), distanceM: 119.6 }]);
   vi.spyOn(userRepo, "findNamesByIds").mockResolvedValue({ [String(SENDER_ID)]: "Nguyễn Văn Bình" });
   vi.spyOn(teamRepo, "findCovering").mockResolvedValue([vyDa]);
-  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map([[String(vyDa._id), 1]]));
+  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map());
 
   const res = await signedIn(request(app).get(`${API}/help-requests/${doc._id}`));
 
@@ -143,12 +142,12 @@ test("the detail brings the sender, nearby requests, names and a suggested team"
   expect(actors[String(SENDER_ID)]).toBe("Nguyễn Văn Bình");
   expect(teams).toMatchObject({
     suggestedId: String(vyDa._id),
-    options: [{ distanceM: 2105, team: { name: "Đội cứu hộ Vỹ Dạ", openCount: 1, capacity: 3 } }],
+    options: [{ distanceM: 2105, team: { name: "Đội cứu hộ Vỹ Dạ", openCount: 0 } }],
   });
 });
 
 test("a request does not count against the team it already has", async () => {
-  const kept = { ...aTeam({ capacity: 1 }), distanceM: 900 };
+  const kept = { ...aTeam(), distanceM: 900 };
   const doc = stored({ teamId: kept._id });
   vi.spyOn(helpRequestRepo, "findById").mockResolvedValue(doc);
   vi.spyOn(userRepo, "findById").mockResolvedValue(null);
@@ -185,7 +184,7 @@ test("verifies and sends a team in one step, with who did it and the note", asyn
   const team = aTeam();
   vi.spyOn(helpRequestRepo, "findById").mockResolvedValue(doc);
   vi.spyOn(teamRepo, "findById").mockResolvedValue(team);
-  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map([[String(team._id), 2]]));
+  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map());
   const transition = vi
     .spyOn(helpRequestRepo, "transition")
     .mockImplementation(async (_id, _from, change, changes) =>
@@ -209,11 +208,11 @@ test("verifies and sends a team in one step, with who did it and the note", asyn
   expect(res.body.metadata.request).toMatchObject({ status: "verified", teamId: String(team._id) });
 });
 
-test("a team at its limit cannot be sent: 409 TEAM_UNAVAILABLE", async () => {
+test("a team busy with another request cannot be sent: 409 TEAM_UNAVAILABLE", async () => {
   const team = aTeam();
   vi.spyOn(helpRequestRepo, "findById").mockResolvedValue(stored());
   vi.spyOn(teamRepo, "findById").mockResolvedValue(team);
-  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map([[String(team._id), 3]]));
+  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map([[String(team._id), 1]]));
   const transition = vi.spyOn(helpRequestRepo, "transition");
 
   const res = await signedIn(request(app).patch(`${API}/help-requests/${new Types.ObjectId()}/status`)).send({
@@ -223,8 +222,35 @@ test("a team at its limit cannot be sent: 409 TEAM_UNAVAILABLE", async () => {
   });
 
   expect(res.status).toBe(409);
-  expect(res.body).toMatchObject({ code: "TEAM_UNAVAILABLE", details: { reason: "full" } });
+  expect(res.body).toMatchObject({ code: "TEAM_UNAVAILABLE", details: { reason: "busy" } });
   expect(transition).not.toHaveBeenCalled();
+});
+
+test("a team another admin sent elsewhere a moment ago: the database refuses, 409 busy", async () => {
+  const team = aTeam();
+  vi.spyOn(helpRequestRepo, "findById").mockResolvedValue(stored());
+  vi.spyOn(teamRepo, "findById").mockResolvedValue(team);
+  vi.spyOn(helpRequestRepo, "countOpenByTeam").mockResolvedValue(new Map());
+  const refused = Object.assign(new Error("E11000 duplicate key error index: one_open_request_per_team"), {
+    code: 11000,
+  });
+  vi.spyOn(helpRequestRepo, "transition").mockRejectedValue(refused);
+  vi.spyOn(helpRequestRepo, "assignOpen").mockRejectedValue(refused);
+  const id = new Types.ObjectId();
+
+  const verify = await signedIn(request(app).patch(`${API}/help-requests/${id}/status`)).send({
+    from: "pending",
+    to: "verified",
+    teamId: String(team._id),
+  });
+  const assign = await signedIn(request(app).patch(`${API}/help-requests/${id}/assign`)).send({
+    teamId: String(team._id),
+  });
+
+  for (const res of [verify, assign]) {
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ code: "TEAM_UNAVAILABLE", details: { reason: "busy" } });
+  }
 });
 
 test("refuses with a reason the sender will see", async () => {
@@ -352,7 +378,6 @@ const TEAM_BODY = {
   base: { lat: 16.41, lng: 107.69 },
   radiusKm: 10,
   categories: ["evacuation", "evacuation"],
-  capacity: 2,
 };
 
 test("adds a team: trimmed name, one phone format, no repeated needs, active", async () => {
@@ -373,7 +398,6 @@ test.each([
   ["no needs", { categories: [] }],
   ["a need the app does not have", { categories: ["water"] }],
   ["a radius of 0", { radiusKm: 0 }],
-  ["room for no one", { capacity: 0 }],
   ["a phone that is not Vietnamese", { leaderPhone: "12345" }],
 ])("a team with %s is a 400", async (_, over) => {
   const create = vi.spyOn(teamRepo, "create");
@@ -391,7 +415,7 @@ test("edits only what is sent; an unknown team is a 404", async () => {
   expect(update.mock.calls[0][1]).toEqual({ active: false });
 
   update.mockResolvedValue(null);
-  const missing = await signedIn(request(app).patch(`${API}/teams/${new Types.ObjectId()}`)).send({ capacity: 4 });
+  const missing = await signedIn(request(app).patch(`${API}/teams/${new Types.ObjectId()}`)).send({ radiusKm: 4 });
   expect(missing.status).toBe(404);
   expect(missing.body.code).toBe("TEAM_NOT_FOUND");
 
