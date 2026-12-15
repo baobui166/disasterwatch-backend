@@ -1,5 +1,7 @@
 # DisasterWatch
 
+[![CI](https://github.com/baobui166/disasterwatch-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/baobui166/disasterwatch-backend/actions/workflows/ci.yml)
+
 Bản đồ cảnh báo thiên tai và kêu gọi cứu trợ theo thời gian thực cho Việt Nam và Đông Nam Á.
 
 Khi bão, lũ hay động đất xảy ra, thông tin thường nằm rải rác ở nhiều nơi, còn lời kêu cứu thì trôi đi trên mạng xã hội, khó biết ai đã được giúp và ai chưa. DisasterWatch gom hai việc đó về một chỗ.
