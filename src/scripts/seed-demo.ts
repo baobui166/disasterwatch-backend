@@ -1,10 +1,11 @@
-// Fills a development database with made-up citizens and help requests from
-// the last 60 days, so the admin pages (stats, users, dispatch board) have
-// something to show:
+// Fills a development database with made-up citizens, rescue teams and help
+// requests from the last 60 days, so the admin pages (stats, users, teams,
+// dispatch board) have something to show:
 //   npm run seed:demo            replace the demo data
 //   npm run seed:demo -- --reset remove it only
-// Only touches its own data: accounts whose email ends in DEMO_DOMAIN, and
-// their requests. Refuses to run with NODE_ENV=production.
+// Only touches its own data: accounts whose email ends in DEMO_DOMAIN, their
+// requests, and the teams with the ids in DEMO_TEAMS. Refuses to run with
+// NODE_ENV=production.
 import "dotenv/config";
 import mongoose, { Types } from "mongoose";
 import HelpRequestModel, {
@@ -14,6 +15,7 @@ import HelpRequestModel, {
   type StatusChange,
   type Urgency,
 } from "../model/helpRequest.model.ts";
+import TeamModel from "../model/team.model.ts";
 import UserModel from "../model/user.model.ts";
 
 const DEMO_DOMAIN = "@demo.disasterwatch.vn";
@@ -94,6 +96,36 @@ const point = ([lat, lng]: [number, number], spreadKm: number) => ({
 const perDay = (ago: number) =>
   Math.round(4 + 26 * Math.exp(-(((ago - 8) / 3) ** 2)) + 14 * Math.exp(-(((ago - 1) / 1.5) ** 2)) + random() * 4);
 
+// Teams along the same coast, with fixed ids so a new run finds its own.
+// Some overlap (Huế, Đà Nẵng) so the chooser has a choice; one is switched off.
+const DEMO_TEAMS: {
+  name: string;
+  at: [number, number];
+  radiusKm: number;
+  categories: HelpCategory[];
+  active?: boolean;
+}[] = [
+  { name: "Đội cứu hộ Phú Hội", at: [16.4637, 107.5909], radiusKm: 15, categories: ["evacuation", "medical"] },
+  { name: "Đội xuồng Kim Long", at: [16.4586, 107.5531], radiusKm: 10, categories: ["evacuation"] },
+  { name: "Chữ thập đỏ Quảng Trị", at: [16.7463, 107.1856], radiusKm: 40, categories: ["food", "medical"] },
+  { name: "Đội cứu nạn Đà Nẵng", at: [16.0544, 108.2022], radiusKm: 30, categories: ["evacuation", "medical"] },
+  { name: "Bếp ăn thiện nguyện Hải Châu", at: [16.0678, 108.2208], radiusKm: 20, categories: ["food"] },
+  { name: "Đội tình nguyện Hội An", at: [15.8801, 108.338], radiusKm: 25, categories: ["evacuation", "food"] },
+  { name: "Trạm y tế lưu động Tam Kỳ", at: [15.5736, 108.474], radiusKm: 35, categories: ["medical"] },
+  { name: "Đội cứu hộ Đồng Hới", at: [17.4689, 106.6223], radiusKm: 50, categories: ["evacuation", "food", "medical"] },
+  { name: "Đội xuồng Lệ Thủy", at: [17.2167, 106.7997], radiusKm: 30, categories: ["evacuation"], active: false },
+];
+const teamId = (i: number) => new Types.ObjectId((0xde_0000 + i).toString(16).padStart(24, "0"));
+const DEMO_TEAM_IDS = DEMO_TEAMS.map((_, i) => teamId(i));
+
+const km = ([lng1, lat1]: [number, number], [lng2, lat2]: [number, number]) => {
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 12_742 * Math.asin(Math.sqrt(a));
+};
+
 interface DemoUser {
   _id: Types.ObjectId;
   name: string;
@@ -106,7 +138,11 @@ const removeDemo = async () => {
   const ids = users.map((u) => u._id);
   const requests = await HelpRequestModel.deleteMany({ userId: { $in: ids } });
   await UserModel.deleteMany({ _id: { $in: ids } });
-  return { users: ids.length, requests: requests.deletedCount };
+  // A team a real request still points at stays, as teams are never deleted
+  // under a request; the next run updates it in place.
+  const kept = await HelpRequestModel.distinct("teamId", { teamId: { $in: DEMO_TEAM_IDS } });
+  const teams = await TeamModel.deleteMany({ _id: { $in: DEMO_TEAM_IDS, $nin: kept } });
+  return { users: ids.length, requests: requests.deletedCount, teams: teams.deletedCount };
 };
 
 const seedDemo = async () => {
@@ -122,6 +158,46 @@ const seedDemo = async () => {
     names.add(name);
     people.push({ _id: new Types.ObjectId(), name, phone: `09${String(Math.floor(random() * 1e8)).padStart(8, "0")}`, open: 0 });
   }
+  await TeamModel.bulkWrite(
+    DEMO_TEAMS.map((team, i) => {
+      const createdAt = new Date(now - (DAYS + 10 + i) * DAY);
+      return {
+        updateOne: {
+          filter: { _id: teamId(i) },
+          update: {
+            $set: {
+              name: team.name,
+              leaderPhone: `09${String(10_000_000 + i * 1_234_567).slice(0, 8)}`,
+              base: { type: "Point", coordinates: [team.at[1], team.at[0]] },
+              radiusKm: team.radiusKm,
+              categories: team.categories,
+              active: team.active ?? true,
+              createdBy: adminId,
+              createdAt,
+              updatedAt: createdAt,
+            },
+          },
+          upsert: true,
+        },
+      };
+    }),
+    { timestamps: false },
+  );
+  // The nearest active team that covers the place and the need; for a request
+  // still being helped, only a team with no other one (one at a time).
+  const busy = new Set<number>();
+  const teamFor = (location: { coordinates: [number, number] }, category: HelpCategory, open: boolean) => {
+    let best = -1;
+    let bestKm = Infinity;
+    DEMO_TEAMS.forEach((team, i) => {
+      if (team.active === false || !team.categories.includes(category) || (open && busy.has(i))) return;
+      const d = km(location.coordinates, [team.at[1], team.at[0]]);
+      if (d <= team.radiusKm && d < bestKm) [best, bestKm] = [i, d];
+    });
+    if (best >= 0 && open) busy.add(best);
+    return best;
+  };
+
   // Two who send made-up requests, one of them blocked already.
   const spammers = people.slice(0, 2);
 
@@ -189,6 +265,10 @@ const seedDemo = async () => {
         sender.open += 1;
       }
 
+      // Most verified requests went to a team, assigned on verifying.
+      const verifiedAt = history.find((h) => h.status === "verified")?.at;
+      const team = verifiedAt && random() < 0.85 ? teamFor(location, category, status === "verified") : -1;
+
       requests.push({
         userId: sender._id,
         category,
@@ -200,6 +280,9 @@ const seedDemo = async () => {
         publicLocation: point([location.coordinates[1], location.coordinates[0]], 0.8),
         status,
         rejectReason,
+        teamId: team >= 0 ? teamId(team) : null,
+        assignedBy: team >= 0 ? adminId : null,
+        assignedAt: team >= 0 ? verifiedAt : null,
         statusHistory: history,
         createdAt: new Date(createdAt),
         updatedAt: history.at(-1)!.at,
@@ -207,7 +290,7 @@ const seedDemo = async () => {
     }
   }
   await HelpRequestModel.insertMany(requests, { timestamps: false });
-  return { users: people.length, requests: requests.length };
+  return { users: people.length, requests: requests.length, teams: DEMO_TEAMS.length };
 };
 
 if (process.env.NODE_ENV === "production") {
@@ -218,10 +301,14 @@ if (process.env.NODE_ENV === "production") {
 try {
   await mongoose.connect(process.env.MONGODB_URI ?? "");
   const removed = await removeDemo();
-  console.log(`Removed ${removed.users} demo accounts and ${removed.requests} of their requests.`);
+  console.log(
+    `Removed ${removed.users} demo accounts, ${removed.requests} of their requests and ${removed.teams} demo teams.`,
+  );
   if (!process.argv.includes("--reset")) {
     const added = await seedDemo();
-    console.log(`Added ${added.users} demo accounts and ${added.requests} requests from the last ${DAYS} days.`);
+    console.log(
+      `Added ${added.users} demo accounts, ${added.teams} teams and ${added.requests} requests from the last ${DAYS} days.`,
+    );
   }
 } catch (error) {
   console.error((error as Error).message);
