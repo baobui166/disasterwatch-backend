@@ -108,6 +108,7 @@ Mọi route nằm dưới `/api/v1`, trừ `GET /health`.
 | POST | `/auth/refresh-token` | | Cần header `x-client-id` và cookie `refreshToken`. Dùng lại refresh token cũ sẽ huỷ cả phiên. |
 | POST | `/auth/logout` | có | |
 | GET | `/auth/me` | có | Thông tin người dùng hiện tại. |
+| PATCH | `/auth/me` | có | Lưu trang tài khoản: `{ name, phone }`, kèm `currentPassword` và `newPassword` khi đổi mật khẩu (mật khẩu mới theo quy tắc lúc đăng ký). Email không đổi được. Có đổi mật khẩu thì cấp phiên mới cho thiết bị này, các thiết bị khác bị đăng xuất. Lần lưu có mật khẩu: 10 lần lỗi / 15 phút / tài khoản. |
 | GET | `/events` | | Sự kiện thiên tai, kèm vùng ảnh hưởng (`zones`). Query: `type` và `alertLevel` (nhiều giá trị cách nhau bằng dấu phẩy), `from`/`to` (ISO, mặc định 7 ngày gần nhất, tối đa 31 ngày), `bbox=minLng,minLat,maxLng,maxLat`. Một sự kiện khớp khi nó **có diễn ra** trong khoảng thời gian đó. Tối đa 500, kèm `truncated`. |
 | GET | `/events/:id` | | Một sự kiện. Không có thì 404 `EVENT_NOT_FOUND`. |
 | GET | `/events/meta/last-sync` | | Mỗi nguồn (`usgs`, `gdacs`): `lastSuccessAt`, `lastAttemptAt`, `ok` (lần thử gần nhất thành công). |

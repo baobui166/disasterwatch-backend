@@ -15,6 +15,9 @@ const findByEmailWithPassword = (email: string) =>
 
 const findById = (userId: UserId) => UserModel.findById(userId).lean<UserDoc>().exec();
 
+const findByIdWithPassword = (userId: UserId) =>
+  UserModel.findById(userId).select("+passwordHash").lean<UserDoc>().exec();
+
 const create = (payload: Partial<UserDoc>) => UserModel.create(payload);
 
 // `session` lets the write join a transaction (see helper/withTransaction.ts).
@@ -174,6 +177,7 @@ export default {
   findByEmail,
   findByEmailWithPassword,
   findById,
+  findByIdWithPassword,
   create,
   updateById,
   lockForNewRequest,

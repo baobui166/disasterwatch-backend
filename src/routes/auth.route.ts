@@ -7,6 +7,7 @@ import {
   loginEmailLimiter,
   registerLimiter,
   refreshLimiter,
+  passwordGuessLimiter,
 } from "../middlewares/rateLimiter.middleware.ts";
 import { validate } from "../middlewares/validate.middleware.ts";
 import * as authValidation from "../validations/auth.validation.ts";
@@ -44,5 +45,12 @@ router.post(
 
 router.post("/logout", ...signedIn, asyncHandler(authController.logout));
 router.get("/me", ...signedIn, asyncHandler(authController.me));
+router.patch(
+  "/me",
+  ...signedIn,
+  passwordGuessLimiter,
+  validate(authValidation.updateMe),
+  asyncHandler(authController.updateMe),
+);
 
 export default router;

@@ -75,6 +75,16 @@ class AuthController {
     const user = await userService.getProfile(req.user!.userId);
     new OK({ message: "OK", metadata: { user } }).send(res);
   };
+
+  // After a password change the new session's cookies replace this device's,
+  // so it stays signed in while every other device is signed out.
+  updateMe = async (req: Request, res: Response) => {
+    const { user, tokens, remember } = await authService.updateMe(req.user!.userId, req.body, {
+      remember: req.user!.remember !== false,
+    });
+    if (tokens) setCookies(res, tokens, remember);
+    new OK({ message: "Profile updated", metadata: { user } }).send(res);
+  };
 }
 
 export default new AuthController();

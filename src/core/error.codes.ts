@@ -24,6 +24,10 @@ const ERROR_CODES = {
   USER_NOT_FOUND: "USER_NOT_FOUND",
   // Admins, the one asking included, are never blocked or unblocked here.
   CANNOT_BAN_ADMIN: "CANNOT_BAN_ADMIN",
+  // Changing the password: the current one given is not the account's.
+  WRONG_PASSWORD: "WRONG_PASSWORD",
+  // Changing the password: the new one is the current one.
+  SAME_PASSWORD: "SAME_PASSWORD",
 } as const satisfies Record<string, string>;
 
 export default ERROR_CODES;

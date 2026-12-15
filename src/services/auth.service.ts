@@ -9,8 +9,14 @@ import {
   AuthFailureError,
   ForbiddenError,
 } from "../core/error.response.ts";
+import ERROR_CODES from "../core/error.codes.ts";
 import type { UserDoc } from "../model/user.model.ts";
-import type { LoginInput, RegisterInput } from "../validations/auth.validation.ts";
+import {
+  passwordIssue,
+  type LoginInput,
+  type RegisterInput,
+  type UpdateMeInput,
+} from "../validations/auth.validation.ts";
 
 const SALT_ROUNDS = 10;
 
@@ -162,6 +168,46 @@ const refreshToken = async ({
   return { user: sanitizeUser(user), tokens, remember };
 };
 
+// Saves the account page in one go: the name and phone number, and the
+// password when a new one is given. Changing the password needs the current
+// one, and starts a new session, so every other device signed in to the
+// account is signed out (`tokens` is then this device's new pair). Nothing is
+// saved when any check fails. A wrong current password is a 400, not a 401:
+// the person is signed in, and the app treats a 401 as an expired session.
+const updateMe = async (
+  userId: string,
+  { name, phone, currentPassword, newPassword }: UpdateMeInput,
+  { remember = false }: { remember?: boolean } = {},
+) => {
+  if (newPassword === undefined || currentPassword === undefined) {
+    const user = await userRepo.updateById(userId, { name, phone });
+    if (!user) throw new AuthFailureError("Account not found");
+    return { user: sanitizeUser(user), tokens: null, remember };
+  }
+
+  const account = await userRepo.findByIdWithPassword(userId);
+  if (!account) throw new AuthFailureError("Account not found");
+  if (!(await verifyPassword(currentPassword, account.passwordHash))) {
+    throw new BadRequestError("Current password is incorrect").withCode(ERROR_CODES.WRONG_PASSWORD);
+  }
+  if (newPassword === currentPassword) {
+    throw new BadRequestError("New password must be different from the current one").withCode(
+      ERROR_CODES.SAME_PASSWORD,
+    );
+  }
+  const issue = passwordIssue(newPassword, account.email);
+  if (issue) throw new BadRequestError(issue);
+
+  const user = await userRepo.updateById(userId, {
+    name,
+    phone,
+    passwordHash: await hashPassword(newPassword),
+  });
+  if (!user) throw new AuthFailureError("Account not found");
+  const tokens = await issueSession(user, { remember });
+  return { user: sanitizeUser(user), tokens, remember };
+};
+
 // One object, so tests can replace a function on it (an ES module's own
 // exports cannot be patched).
 export default {
@@ -169,5 +215,6 @@ export default {
   login,
   logout,
   refreshToken,
+  updateMe,
   sanitizeUser,
 };

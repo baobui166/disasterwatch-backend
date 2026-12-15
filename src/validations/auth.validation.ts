@@ -53,6 +53,32 @@ export const login = {
   }),
 };
 
+// The account page, saved with one button: the name and phone number the
+// teams see and call back, and a new password when one is given, with the
+// current one. The email is the sign-in and does not change. The new
+// password's rule is checked in the service, against the account's email.
+export const updateMe = {
+  body: z
+    .object({
+      name: z.string().trim().min(1, "Name is required").max(LIMITS.PERSON_NAME),
+      phone: vnPhone,
+      currentPassword: z.string().min(1).max(100).optional(),
+      newPassword: z
+        .string()
+        .min(8, "Password must be at least 8 characters")
+        .max(100)
+        .optional(),
+    })
+    .superRefine(({ currentPassword, newPassword }, ctx) => {
+      if (newPassword !== undefined && currentPassword === undefined) {
+        ctx.addIssue({ code: "custom", path: ["currentPassword"], message: "Current password is required" });
+      }
+      if (currentPassword !== undefined && newPassword === undefined) {
+        ctx.addIssue({ code: "custom", path: ["newPassword"], message: "New password is required" });
+      }
+    }),
+};
 
 export type RegisterInput = z.infer<typeof register.body>;
 export type LoginInput = z.infer<typeof login.body>;
+export type UpdateMeInput = z.infer<typeof updateMe.body>;

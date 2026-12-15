@@ -92,6 +92,14 @@ export const registerLimiter = makeLimiter(30, ONE_HOUR);
 export const refreshLimiter = makeLimiter(30, FIFTEEN_MINUTES, {
   skipSuccessfulRequests: true,
 });
+// Guessing the current password from a signed-in session (a borrowed phone,
+// a stolen cookie): 10 failed saves that carry a password per account, as for
+// sign-in. Saves without one (the name, the phone) are not counted.
+export const passwordGuessLimiter = makeLimiter(10, FIFTEEN_MINUTES, {
+  skipSuccessfulRequests: true,
+  skip: (req) => req.body?.newPassword === undefined && req.body?.currentPassword === undefined,
+  keyGenerator: userKey,
+});
 
 // Sending help requests: 10 an hour per account, on top of the limit of open
 // requests. 30 an hour per IP, wide because many people on 4G share one.
