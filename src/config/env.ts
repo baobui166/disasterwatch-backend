@@ -23,7 +23,16 @@ export const readNumber = (name: string, fallback: number): number => {
   return value;
 };
 
-export const readBoolean = (name: string, fallback: boolean): boolean => {
+// Whole counts from 0 up, such as how many proxies stand in front of the server.
+export const readCount = (name: string, fallback: number): number => {
+  const value = readNumber(name, fallback);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`${name} must be a whole number from 0 up, got "${process.env[name]}"`);
+  }
+  return value;
+};
+
+export const readBoolean =(name: string, fallback: boolean): boolean => {
   const raw = process.env[name];
   if (!raw) return fallback;
   if (raw === "true") return true;

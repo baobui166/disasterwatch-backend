@@ -85,4 +85,4 @@ Chi tiết cách hoạt động:
 
 ---
 
-Cài đặt, chạy bằng Docker, biến môi trường, API và test: xem [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Cài đặt, chạy bằng Docker, biến môi trường, API và test: xem [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Đưa lên VPS có https: [docs/DEPLOY.md](docs/DEPLOY.md).

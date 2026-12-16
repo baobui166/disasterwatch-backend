@@ -5,6 +5,7 @@ import morgan from "morgan";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { ALLOWED_ORIGINS } from "./config/cors.config.ts";
+import { readCount } from "./config/env.ts";
 import { sanitizeBody } from "./middlewares/sanitize.middleware.ts";
 import { apiIpErrorLimiter } from "./middlewares/rateLimiter.middleware.ts";
 import myLogger from "./logger/myLogger.log.ts";
@@ -36,7 +37,12 @@ morgan.token("user", (req: express.Request) => req.user?.userId ?? "-");
 app.use(morgan(":method :url :status :response-time ms - :result - user :user"));
 app.use(helmet());
 app.use(compression());
-app.set("trust proxy", 1);
+// How many proxies stand in front of this server, so req.ip (which the rate
+// limits count) is the visitor's address and not a proxy's: 1 is the
+// frontend's nginx (docker-compose.yml), 2 is Caddy then nginx
+// (docker-compose.prod.yml). Too high and a visitor could pick their own IP
+// with an X-Forwarded-For header; too low and everyone shares the proxy's IP.
+app.set("trust proxy", readCount("TRUST_PROXY", 1));
 
 // CORS goes before body parsing: an error thrown while parsing (e.g. bad
 // JSON) must still carry the CORS headers, or the browser hides the real

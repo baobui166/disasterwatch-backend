@@ -1,0 +1,8 @@
+# The public front door of docker-compose.prod.yml. Caddy gets and renews the
+# https certificate for the address in APP_ORIGIN (Let's Encrypt), redirects
+# http to https, and hands every request to the frontend's nginx, which serves
+# the app and passes /api and /socket.io on to the backend.
+{$APP_ORIGIN} {
+	encode zstd gzip
+	reverse_proxy frontend:80
+}
