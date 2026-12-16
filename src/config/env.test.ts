@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { readBoolean, readDuration, readNumber } from "./env.ts";
+import { readBoolean, readCount, readDuration, readNumber } from "./env.ts";
 import { isInRegion } from "./sync.config.ts";
 
 afterEach(() => {
@@ -13,6 +13,19 @@ test("readNumber falls back when unset, parses decimals, rejects text", () => {
   expect(readNumber("X_NUM", 4)).toBe(4.5);
   vi.stubEnv("X_NUM", "abc");
   expect(() => readNumber("X_NUM", 4)).toThrow(/X_NUM/);
+});
+
+test("readCount takes whole numbers from 0 up", () => {
+  vi.stubEnv("X_COUNT", "");
+  expect(readCount("X_COUNT", 1)).toBe(1);
+  vi.stubEnv("X_COUNT", "2");
+  expect(readCount("X_COUNT", 1)).toBe(2);
+  vi.stubEnv("X_COUNT", "0");
+  expect(readCount("X_COUNT", 1)).toBe(0);
+  vi.stubEnv("X_COUNT", "1.5");
+  expect(() => readCount("X_COUNT", 1)).toThrow(/X_COUNT/);
+  vi.stubEnv("X_COUNT", "-1");
+  expect(() => readCount("X_COUNT", 1)).toThrow(/X_COUNT/);
 });
 
 test("readBoolean accepts only true/false and falls back when unset", () => {
