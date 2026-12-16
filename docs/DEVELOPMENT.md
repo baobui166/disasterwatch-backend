@@ -80,6 +80,8 @@ DB trong Docker chỉ nghe trên `127.0.0.1:27017` và không có mật khẩu, 
 | `ACCESS_TOKEN_EXPIRES_IN` | không | `2h` | Thời hạn access token (định dạng `ms`: `15m`, `2h`, `1d`). |
 | `REFRESH_TOKEN_EXPIRES_IN` | không | `1d` | Thời hạn refresh token. |
 | `COOKIE_SAMESITE` | không | `strict` | `strict`, `lax` hoặc `none`. Dùng `none` khi frontend và backend khác site. |
+| `TRUST_PROXY` | không | `1` | Số proxy đứng trước server, để giới hạn theo IP đếm đúng IP người dùng. `docker-compose.yml` có 1 (nginx), `docker-compose.prod.yml` đặt 2 (Caddy rồi nginx). |
+| `APP_ORIGIN` | khi deploy | | Chỉ compose đọc biến này: nó thành `ALLOWED_ORIGINS`, và Caddy xin chứng chỉ https cho địa chỉ này (xem [DEPLOY.md](DEPLOY.md)). |
 | `RATE_LIMIT_OBSERVE` | không | | `true`: chỉ ghi log "sẽ chặn", không chặn thật. |
 | `SYNC_ENABLED` | không | `true` | `false` tắt đồng bộ dữ liệu thiên tai (ví dụ khi làm việc không có mạng). |
 | `USGS_SYNC_INTERVAL` | không | `2m` | Chu kỳ đồng bộ động đất từ USGS (định dạng `ms`). |
@@ -98,7 +100,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ## Đưa lên production
 
-Không phải sửa code, chỉ đổi biến môi trường:
+Hướng dẫn từng bước cho VPS (Caddy lo https, database là MongoDB Atlas): [DEPLOY.md](DEPLOY.md). Những điểm cần nhớ dù deploy theo cách nào:
 
 1. **HTTPS bắt buộc**, vì cookie đăng nhập có cờ `Secure`. Đặt `APP_ORIGIN` (hoặc `ALLOWED_ORIGINS`) đúng địa chỉ https của trang.
 2. **MongoDB Atlas:** tạo cluster trên [MongoDB Atlas](https://cloud.mongodb.com) (cluster nào cũng sẵn là replica set). *Database Access*: tạo user riêng cho app. *Network Access*: cho phép IP của server. Rồi đặt `MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/disasterwatch?retryWrites=true&w=majority` (ký tự đặc biệt trong mật khẩu phải mã hoá, `@` → `%40`). Gói miễn phí M0 không có backup tự động; khi có dữ liệu thật thì nên dùng gói có backup.

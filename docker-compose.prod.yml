@@ -1,0 +1,77 @@
+# The system on a server, with https (docs/DEPLOY.md):
+#   docker compose -f docker-compose.prod.yml up --build -d --wait
+#
+#   caddy     ports 80 and 443: the https certificate, then the frontend
+#   frontend  the built app behind nginx, which passes /api and /socket.io
+#             to the backend (../frontend: both repos side by side)
+#   backend   the API, with the disaster data sync and the realtime socket
+#
+# No database here: MONGODB_URI in .env points at MongoDB Atlas. Only Caddy is
+# reachable from outside; the backend and nginx have no published ports.
+#
+# Compose reads .env twice: as the backend's environment (MONGODB_URI,
+# PASSWORD_PEPPER...) and for the ${...} below (APP_ORIGIN, VITE_BASEMAP_*).
+name: disasterwatch
+
+# Docker keeps container logs forever by default: cap them per container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "5500"
+      ALLOWED_ORIGINS: ${APP_ORIGIN:?set APP_ORIGIN in .env, e.g. https://203-0-113-7.sslip.io}
+      # Caddy, then the frontend's nginx.
+      TRUST_PROXY: "2"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5500/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    build:
+      context: ../frontend
+      # The keyed basemap (ArcGIS Location Platform). Empty: Esri's public
+      # tiles, fine for trying the deploy but not for going live.
+      args:
+        VITE_BASEMAP_URL: ${VITE_BASEMAP_URL:-}
+        VITE_BASEMAP_LABELS_URL: ${VITE_BASEMAP_LABELS_URL:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificates: kept, or every restart asks Let's Encrypt again and
+      # soon hits its rate limit.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
