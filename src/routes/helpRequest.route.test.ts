@@ -8,6 +8,7 @@ import type { HelpRequestDoc } from "../model/helpRequest.model.ts";
 import userModel from "../model/user.model.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
+import * as socket from "../realtime/socket.ts";
 import keyTokenService from "../services/keyToken.service.ts";
 
 // No database here: the transaction runs its work once, with no session.
@@ -24,10 +25,10 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
 });
 
 // A signed-in citizen, as the browser sends it: the id header and the cookie.
-const signedIn = (req: request.Test) =>
+const signedIn = (req: request.Test, userId = USER_ID) =>
   req
-    .set("x-client-id", USER_ID)
-    .set("Cookie", `accessToken=${createTokenPair({ userId: USER_ID }, publicKey, privateKey).accessToken}`);
+    .set("x-client-id", userId)
+    .set("Cookie", `accessToken=${createTokenPair({ userId }, publicKey, privateKey).accessToken}`);
 
 const BODY = {
   category: "medical",
@@ -186,4 +187,62 @@ test("cancelling checks the id and needs a session", async () => {
   expect((await signedIn(request(app).patch(`${API}/not-an-id/cancel`))).status).toBe(400);
   expect((await request(app).patch(`${API}/${new Types.ObjectId()}/cancel`)).status).toBe(401);
   expect(cancel).not.toHaveBeenCalled();
+});
+
+const CLIENT_ID = "6f1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
+// Sending is limited to 10 an hour per account, and the tests above use most
+// of USER_ID's: the resend tests sign in as a second citizen.
+const RESENDER_ID = new Types.ObjectId().toHexString();
+const asResender = (req: request.Test) => signedIn(req, RESENDER_ID);
+
+test("a resend with the same clientRequestId: 200 with the stored request, no new request", async () => {
+  vi.spyOn(helpRequestRepo, "findByClientId").mockResolvedValue(stored({ clientRequestId: CLIENT_ID }));
+  const create = vi.spyOn(helpRequestRepo, "create");
+
+  const res = await asResender(request(app).post(API)).send({ ...BODY, clientRequestId: CLIENT_ID });
+
+  expect(res.status).toBe(200);
+  expect(res.body.metadata.request.clientRequestId).toBe(CLIENT_ID);
+  expect(create).not.toHaveBeenCalled();
+});
+
+test("a resend does not tell the admins again", async () => {
+  const publish = vi.spyOn(socket, "publishNewRequest").mockImplementation(() => {});
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
+  const find = vi.spyOn(helpRequestRepo, "findByClientId").mockResolvedValue(null);
+
+  const first = await asResender(request(app).post(API)).send({ ...BODY, clientRequestId: CLIENT_ID });
+  expect(first.status).toBe(201);
+  expect(publish).toHaveBeenCalledTimes(1);
+
+  find.mockResolvedValue(stored({ clientRequestId: CLIENT_ID }));
+  const again = await asResender(request(app).post(API)).send({ ...BODY, clientRequestId: CLIENT_ID });
+  expect(again.status).toBe(200);
+  expect(publish).toHaveBeenCalledTimes(1);
+});
+
+test("clientRequestId must be a uuid: 400", async () => {
+  const res = await asResender(request(app).post(API)).send({ ...BODY, clientRequestId: "abc" });
+  expect(res.status).toBe(400);
+});
+
+test("queuedAt in the future is ignored, the request is still made", async () => {
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  const create = vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
+
+  const queuedAt = new Date(Date.now() + 60 * 60_000).toISOString();
+  const res = await asResender(request(app).post(API)).send({ ...BODY, queuedAt });
+
+  expect(res.status).toBe(201);
+  expect(create.mock.calls[0][0].queuedAt).toBeNull();
+});
+
+test("listMine shows clientRequestId", async () => {
+  vi.spyOn(helpRequestRepo, "listByUser").mockResolvedValue([stored({ clientRequestId: CLIENT_ID })]);
+
+  const res = await signedIn(request(app).get(`${API}/mine`));
+
+  expect(res.status).toBe(200);
+  expect(res.body.metadata.requests[0].clientRequestId).toBe(CLIENT_ID);
 });

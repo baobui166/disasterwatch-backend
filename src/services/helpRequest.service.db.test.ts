@@ -18,6 +18,7 @@ const INPUT: NewRequestInput = {
   location: { lat: 16.4637, lng: 107.5909 },
 };
 const ADMIN_ID = new Types.ObjectId().toHexString();
+const CLIENT_ID = "6f1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
 
 const newUser = async () =>
   String(
@@ -44,6 +45,26 @@ describe.skipIf(Boolean(skip))("help requests sent and handled at the same momen
     expect(await HelpRequestModel.countDocuments({ userId })).toBe(5);
   });
 
+  test("the same clientRequestId sent three times at once stores one request", async () => {
+    const userId = await newUser();
+    const input = { ...INPUT, clientRequestId: CLIENT_ID };
+
+    const results = await Promise.allSettled([1, 2, 3].map(() => service.create(userId, input)));
+
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+    const values = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    expect(values.filter((v) => v.created)).toHaveLength(1);
+    expect(new Set(values.map((v) => String(v.doc._id))).size).toBe(1);
+    expect(await HelpRequestModel.countDocuments({ userId })).toBe(1);
+  });
+
+  test("two accounts may use the same clientRequestId", async () => {
+    const [a, b] = await Promise.all([newUser(), newUser()]);
+    await service.create(a, { ...INPUT, clientRequestId: CLIENT_ID });
+    await service.create(b, { ...INPUT, clientRequestId: CLIENT_ID });
+    expect(await HelpRequestModel.countDocuments({ clientRequestId: CLIENT_ID })).toBe(2);
+  });
+
   test("two accounts at once do not hold each other back", async () => {
     const [a, b] = await Promise.all([newUser(), newUser()]);
     const results = await Promise.allSettled([a, b, a, b].map((id) => service.create(id, INPUT)));
@@ -52,7 +73,7 @@ describe.skipIf(Boolean(skip))("help requests sent and handled at the same momen
 
   test("a team does one request at a time, and is free again once it is done", async () => {
     const userId = await newUser();
-    const [first, second] = [await service.create(userId, INPUT), await service.create(userId, INPUT)];
+    const [first, second] = [(await service.create(userId, INPUT)).doc, (await service.create(userId, INPUT)).doc];
     const team = await TeamModel.create({
       name: "Đội xuồng Vỹ Dạ",
       leaderPhone: "0905214377",

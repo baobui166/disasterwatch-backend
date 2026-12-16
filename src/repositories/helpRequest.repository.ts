@@ -59,6 +59,13 @@ const listByUser = (userId: UserId, limit: number) =>
 const findByIdForUser = (id: string, userId: UserId) =>
   HelpRequestModel.findOne({ _id: id, userId }).lean<HelpRequestDoc>().exec();
 
+// The account's request with this id from the sender's device, or null.
+const findByClientId = (userId: UserId, clientRequestId: string, session?: ClientSession) =>
+  HelpRequestModel.findOne({ userId, clientRequestId })
+    .session(session ?? null)
+    .lean<HelpRequestDoc>()
+    .exec();
+
 // Cancels the account's request in one step, and only while it is still open,
 // so a coordinator's change made at the same moment is never overwritten.
 // Null when there was nothing open to cancel.
@@ -283,6 +290,7 @@ export default {
   listOpenByUser,
   listByUser,
   findByIdForUser,
+  findByClientId,
   cancelOpen,
   findById,
   listOpen,

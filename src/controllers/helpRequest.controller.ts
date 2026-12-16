@@ -5,10 +5,14 @@ import { toHelpRequestDto } from "../services/helpRequest.dto.ts";
 import helpRequestService, { type NewRequestInput } from "../services/helpRequest.service.ts";
 
 // Behind `authentication`, so `req.user` is set.
+// A resend of a request already stored (same clientRequestId) gets that
+// request back with 200, and the admins are not told about it twice.
 const create = async (req: Request, res: Response) => {
-  const doc = await helpRequestService.create(req.user!.userId, req.body as NewRequestInput);
+  const { doc, created } = await helpRequestService.create(req.user!.userId, req.body as NewRequestInput);
+  const metadata = { request: toHelpRequestDto(doc) };
+  if (!created) return new OK({ metadata }).send(res);
   publishNewRequest(doc);
-  new CREATED({ metadata: { request: toHelpRequestDto(doc) } }).send(res);
+  new CREATED({ metadata }).send(res);
 };
 
 const listMine = async (req: Request, res: Response) => {

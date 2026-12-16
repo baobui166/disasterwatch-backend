@@ -18,6 +18,13 @@ export const createHelpRequestBody = z.object({
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
   }),
+  // Both from the sender's device: the id it keeps across retries, and when
+  // Send was pressed (a request sent while offline arrives later).
+  clientRequestId: z.uuid().optional(),
+  queuedAt: z.iso
+    .datetime()
+    .transform((value) => new Date(value))
+    .optional(),
 }) satisfies z.ZodType<NewRequestInput>;
 
 // /help-requests/:id/...

@@ -4,7 +4,7 @@ import type { HelpRequestDoc } from "../model/helpRequest.model.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import userRepo from "../repositories/user.repository.ts";
 import { toHelpRequestDto } from "./helpRequest.dto.ts";
-import service, { blurLocation, type NewRequestInput } from "./helpRequest.service.ts";
+import service, { acceptQueuedAt, blurLocation, type NewRequestInput } from "./helpRequest.service.ts";
 
 // No database here: the transaction runs its work once, with a stand-in
 // session. helpRequest.service.db.test.ts runs the real one.
@@ -87,7 +87,7 @@ test("stores the real place, a blurred one and the first status", async () => {
   const create = vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
   mockUser("0987654321");
 
-  const dto = toHelpRequestDto(await service.create(USER_ID, INPUT));
+  const dto = toHelpRequestDto((await service.create(USER_ID, INPUT)).doc);
 
   const saved = create.mock.calls[0][0];
   expect(saved.location).toEqual({ type: "Point", coordinates: [107.5909, 16.4637] });
@@ -151,4 +151,74 @@ test("an account's own phone number is never replaced", async () => {
 
   await service.create(USER_ID, INPUT);
   expect(update).not.toHaveBeenCalled();
+});
+
+const CLIENT_ID = "6f1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
+
+test("a resend with the same clientRequestId gives the stored request back, created false", async () => {
+  const existing = stored({ clientRequestId: CLIENT_ID });
+  const find = vi.spyOn(helpRequestRepo, "findByClientId").mockResolvedValue(existing);
+  const count = vi.spyOn(helpRequestRepo, "countOpenByUser");
+  const create = vi.spyOn(helpRequestRepo, "create");
+
+  const result = await service.create(USER_ID, { ...INPUT, clientRequestId: CLIENT_ID });
+
+  expect(find).toHaveBeenCalledWith(USER_ID, CLIENT_ID, "test-session");
+  expect(result).toEqual({ doc: existing, created: false });
+  expect(count).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+});
+
+test("a resend is answered even at the open limit", async () => {
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(5);
+  vi.spyOn(helpRequestRepo, "findByClientId").mockResolvedValue(stored({ clientRequestId: CLIENT_ID }));
+
+  await expect(service.create(USER_ID, { ...INPUT, clientRequestId: CLIENT_ID })).resolves.toMatchObject({
+    created: false,
+  });
+});
+
+test("a new clientRequestId is stored with the request, created true", async () => {
+  vi.spyOn(helpRequestRepo, "findByClientId").mockResolvedValue(null);
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  const create = vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
+
+  const result = await service.create(USER_ID, { ...INPUT, clientRequestId: CLIENT_ID });
+
+  expect(create.mock.calls[0][0].clientRequestId).toBe(CLIENT_ID);
+  expect(result.created).toBe(true);
+});
+
+test("without a clientRequestId nothing is looked up", async () => {
+  const find = vi.spyOn(helpRequestRepo, "findByClientId");
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
+
+  await expect(service.create(USER_ID, INPUT)).resolves.toMatchObject({ created: true });
+  expect(find).not.toHaveBeenCalled();
+});
+
+const NOW = new Date("2026-12-16T10:00:00Z");
+const ago = (ms: number) => new Date(NOW.getTime() - ms);
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+test.each([
+  ["missing", undefined, null],
+  ["1 minute ago", ago(MINUTE), null],
+  ["2 minutes ago", ago(2 * MINUTE), ago(2 * MINUTE)],
+  ["7 days ago", ago(7 * DAY), ago(7 * DAY)],
+  ["7 days and 1 second ago", ago(7 * DAY + 1000), null],
+  ["5 minutes ahead", ago(-5 * MINUTE), null],
+])("acceptQueuedAt keeps only 2 minutes to 7 days back: %s", (_name, queuedAt, expected) => {
+  expect(acceptQueuedAt(queuedAt, NOW)).toEqual(expected);
+});
+
+test("a queuedAt in range is stored with the request", async () => {
+  vi.spyOn(helpRequestRepo, "countOpenByUser").mockResolvedValue(0);
+  const create = vi.spyOn(helpRequestRepo, "create").mockImplementation(async (p) => stored(p));
+  const queuedAt = new Date(Date.now() - 30 * MINUTE);
+
+  await service.create(USER_ID, { ...INPUT, queuedAt });
+  expect(create.mock.calls[0][0].queuedAt).toEqual(queuedAt);
 });
