@@ -23,6 +23,7 @@ const common = (doc: HelpRequestDoc) => ({
 // 2026-12-08); the team shows while it is on its way.
 export const toHelpRequestDto = (doc: HelpRequestDoc, team: TeamDoc | null = null) => ({
   ...common(doc),
+  clientRequestId: doc.clientRequestId ?? null,
   team:
     doc.status === "verified" && team ? { name: team.name, leaderPhone: team.leaderPhone } : null,
   statusHistory: doc.statusHistory.map(({ status, reason, at }) => ({
@@ -39,6 +40,7 @@ export const toAdminRequestDto = (doc: HelpRequestDoc) => ({
   teamId: doc.teamId ? String(doc.teamId) : null,
   assignedAt: doc.assignedAt ?? null,
   duplicateOf: doc.duplicateOf ? String(doc.duplicateOf) : null,
+  queuedAt: doc.queuedAt ?? null,
   statusHistory: doc.statusHistory.map(({ status, reason, note, by, at }) => ({
     status,
     reason: reason ?? null,

@@ -73,6 +73,12 @@ export interface HelpRequestDoc {
   // The request this one repeats, when refused as a duplicate.
   duplicateOf: Types.ObjectId | null;
   statusHistory: StatusChange[];
+  // The id the sender's device gave the request, kept across every try to
+  // send it, so a request sent again after a dropped connection is not stored twice.
+  clientRequestId?: string;
+  // When the sender pressed Send, if that was well before it arrived (sent
+  // while offline). null otherwise.
+  queuedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -114,6 +120,8 @@ const helpRequestSchema = new Schema(
     rejectReason: { type: String, enum: [...REJECT_REASONS, null], default: null },
     duplicateOf: { type: Schema.Types.ObjectId, ref: "HelpRequest", default: null },
     statusHistory: { type: [statusChangeSchema], default: [] },
+    clientRequestId: { type: String },
+    queuedAt: { type: Date, default: null },
   },
   { timestamps: true, collection: COLLECTION_NAME },
 );
@@ -132,6 +140,16 @@ helpRequestSchema.index(
     unique: true,
     name: "one_open_request_per_team",
     partialFilterExpression: { teamId: { $type: "objectId" }, status: { $in: [...OPEN_STATUSES] } },
+  },
+);
+// One request per id from the sender's device: a second write with the same
+// id (a resend racing the first) is refused by the database itself.
+helpRequestSchema.index(
+  { userId: 1, clientRequestId: 1 },
+  {
+    unique: true,
+    name: "one_request_per_client_id",
+    partialFilterExpression: { clientRequestId: { $type: "string" } },
   },
 );
 // The stats page picks requests by when they were sent, whatever their status.
