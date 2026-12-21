@@ -1,9 +1,8 @@
 import { z } from "zod";
 import LIMITS from "../core/limits.ts";
-import { isObjectId } from "../helper/objectId.ts";
 import { HELP_CATEGORIES, URGENCIES } from "../model/helpRequest.model.ts";
 import type { NewRequestInput } from "../services/helpRequest.service.ts";
-import { vnPhone } from "./phone.ts";
+import { latLng, objectId, vnPhone } from "./fields.ts";
 
 const requiredText = (max: number) => z.string().trim().min(1).max(max);
 
@@ -14,10 +13,7 @@ export const createHelpRequestBody = z.object({
   description: requiredText(LIMITS.DESCRIPTION),
   contactName: requiredText(LIMITS.PERSON_NAME),
   contactPhone: vnPhone,
-  location: z.object({
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-  }),
+  location: latLng,
   // Both from the sender's device: the id it keeps across retries, and when
   // Send was pressed (a request sent while offline arrives later).
   clientRequestId: z.uuid().optional(),
@@ -29,5 +25,5 @@ export const createHelpRequestBody = z.object({
 
 // /help-requests/:id/...
 export const helpRequestIdParams = z.object({
-  id: z.string().refine(isObjectId, { message: "Invalid help request id" }),
+  id: objectId("help request"),
 });

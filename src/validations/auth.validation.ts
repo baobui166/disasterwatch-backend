@@ -1,6 +1,6 @@
 import { z } from "zod";
 import LIMITS from "../core/limits.ts";
-import { vnPhone } from "./phone.ts";
+import { personName, vnPhone } from "./fields.ts";
 
 // Keep in sync with the password check in the frontend.
 export const passwordIssue = (password: string, email?: string): string | null => {
@@ -27,7 +27,7 @@ export const passwordIssue = (password: string, email?: string): string | null =
 export const register = {
   body: z
     .object({
-      name: z.string().trim().min(1, "Name is required").max(LIMITS.PERSON_NAME),
+      name: personName,
       email: z.email("Invalid email address").max(LIMITS.EMAIL).trim().toLowerCase(),
       password: z
         .string()
@@ -60,7 +60,7 @@ export const login = {
 export const updateMe = {
   body: z
     .object({
-      name: z.string().trim().min(1, "Name is required").max(LIMITS.PERSON_NAME),
+      name: personName,
       phone: vnPhone,
       currentPassword: z.string().min(1).max(100).optional(),
       newPassword: z

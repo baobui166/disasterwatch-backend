@@ -1,5 +1,6 @@
 import { model, Schema, type Types } from "mongoose";
 import LIMITS from "../core/limits.ts";
+import { type GeoPoint, pointSchema } from "./geoPoint.ts";
 
 const DOCUMENT_NAME = "HelpRequest";
 const COLLECTION_NAME = "HelpRequests";
@@ -33,11 +34,6 @@ export type HelpCategory = (typeof HELP_CATEGORIES)[number];
 export type Urgency = (typeof URGENCIES)[number];
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 export type RejectReason = (typeof REJECT_REASONS)[number];
-
-export interface GeoPoint {
-  type: "Point";
-  coordinates: [number, number]; // [lng, lat]
-}
 
 // One change of status, with who made it: the audit log of project-spec 10.
 // `note` is for admins only; `reason` comes with a refusal.
@@ -82,14 +78,6 @@ export interface HelpRequestDoc {
   createdAt: Date;
   updatedAt: Date;
 }
-
-const pointSchema = new Schema(
-  {
-    type: { type: String, enum: ["Point"], required: true },
-    coordinates: { type: [Number], required: true },
-  },
-  { _id: false },
-);
 
 const statusChangeSchema = new Schema(
   {

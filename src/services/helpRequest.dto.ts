@@ -1,7 +1,6 @@
-import type { GeoPoint, HelpRequestDoc } from "../model/helpRequest.model.ts";
+import { toLatLng } from "../model/geoPoint.ts";
+import type { HelpRequestDoc } from "../model/helpRequest.model.ts";
 import type { TeamDoc } from "../model/team.model.ts";
-
-const latLng = ({ coordinates: [lng, lat] }: GeoPoint) => ({ lat, lng });
 
 // What everyone who may see a request gets. The blurred place stays on the
 // server. Requests stored before the admin fields existed read them as null.
@@ -12,7 +11,7 @@ const common = (doc: HelpRequestDoc) => ({
   description: doc.description,
   contactName: doc.contactName,
   contactPhone: doc.contactPhone,
-  location: latLng(doc.location),
+  location: toLatLng(doc.location),
   status: doc.status,
   rejectReason: doc.rejectReason ?? null,
   createdAt: doc.createdAt,
@@ -54,7 +53,7 @@ export const toTeamDto = (team: TeamDoc, openCount = 0) => ({
   id: String(team._id),
   name: team.name,
   leaderPhone: team.leaderPhone,
-  base: latLng(team.base),
+  base: toLatLng(team.base),
   radiusKm: team.radiusKm,
   categories: team.categories,
   active: team.active,

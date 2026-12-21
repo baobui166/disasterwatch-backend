@@ -1,6 +1,7 @@
 import { model, Schema, type Types } from "mongoose";
 import LIMITS from "../core/limits.ts";
-import { type GeoPoint, HELP_CATEGORIES, type HelpCategory } from "./helpRequest.model.ts";
+import { type GeoPoint, pointSchema } from "./geoPoint.ts";
+import { HELP_CATEGORIES, type HelpCategory } from "./helpRequest.model.ts";
 
 const DOCUMENT_NAME = "Team";
 const COLLECTION_NAME = "Teams";
@@ -29,16 +30,7 @@ const teamSchema = new Schema(
   {
     name: { type: String, required: true, maxlength: LIMITS.TEAM_NAME },
     leaderPhone: { type: String, required: true, maxlength: LIMITS.PHONE },
-    base: {
-      type: new Schema(
-        {
-          type: { type: String, enum: ["Point"], required: true },
-          coordinates: { type: [Number], required: true },
-        },
-        { _id: false },
-      ),
-      required: true,
-    },
+    base: { type: pointSchema, required: true },
     radiusKm: { type: Number, required: true, min: TEAM_RADIUS_KM.min, max: TEAM_RADIUS_KM.max },
     categories: { type: [{ type: String, enum: HELP_CATEGORIES }], required: true },
     active: { type: Boolean, default: true },
