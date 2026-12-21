@@ -109,44 +109,69 @@ const listForAdmin = async ({
       { phone: digits ? new RegExp(escapeRegex(digits)) : pattern },
     ];
   }
+  // The order needs each account's refused count, but counting every account's
+  // requests one by one (a $lookup per account) took seconds with thousands of
+  // accounts. So: the refused requests are counted in one pass and joined to
+  // the matching accounts, the accounts sorted, and only the page's accounts
+  // get their full counts.
   const pipeline: PipelineStage[] = [
     { $match: match },
     {
-      $lookup: {
-        from: HelpRequestModel.collection.name,
-        localField: "_id",
-        foreignField: "userId",
-        pipeline: [{ $group: { _id: "$status", n: { $sum: 1 } } }],
-        as: "byStatus",
+      $project: {
+        rejected: { $literal: 0 },
+        user: { name: "$name", email: "$email", phone: "$phone", role: "$role", isBanned: "$isBanned", lastLoginAt: "$lastLoginAt", createdAt: "$createdAt" },
       },
     },
     {
-      $addFields: {
-        counts: {
-          total: { $sum: "$byStatus.n" },
-          open: {
-            $sum: {
-              $map: {
-                input: "$byStatus",
-                in: { $cond: [{ $in: ["$$this._id", [...OPEN_STATUSES]] }, "$$this.n", 0] },
-              },
-            },
-          },
-          rejected: {
-            $sum: {
-              $map: { input: "$byStatus", in: { $cond: [{ $eq: ["$$this._id", "rejected"] }, "$$this.n", 0] } },
-            },
-          },
-        },
+      $unionWith: {
+        coll: HelpRequestModel.collection.name,
+        pipeline: [
+          { $match: { status: "rejected", ...(match._id ? { userId: match._id } : {}) } },
+          { $group: { _id: "$userId", rejected: { $sum: 1 } } },
+        ],
       },
     },
-    { $sort: { "counts.rejected": -1, createdAt: -1, _id: -1 } },
+    // An account's own row and its refused count become one; a count whose
+    // account did not match the search has no `user` and is dropped.
+    { $group: { _id: "$_id", rejected: { $sum: "$rejected" }, user: { $max: "$user" } } },
+    { $match: { user: { $ne: null } } },
+    { $sort: { rejected: -1, "user.createdAt": -1, _id: -1 } },
     {
       $facet: {
         users: [
           { $skip: (page - 1) * limit },
           { $limit: limit },
-          { $project: { name: 1, email: 1, phone: 1, role: 1, isBanned: 1, lastLoginAt: 1, createdAt: 1, counts: 1 } },
+          {
+            $lookup: {
+              from: HelpRequestModel.collection.name,
+              localField: "_id",
+              foreignField: "userId",
+              pipeline: [{ $group: { _id: "$status", n: { $sum: 1 } } }],
+              as: "byStatus",
+            },
+          },
+          {
+            $replaceWith: {
+              $mergeObjects: [
+                "$user",
+                {
+                  _id: "$_id",
+                  counts: {
+                    total: { $sum: "$byStatus.n" },
+                    open: {
+                      $sum: {
+                        $map: {
+                          input: "$byStatus",
+                          in: { $cond: [{ $in: ["$$this._id", [...OPEN_STATUSES]] }, "$$this.n", 0] },
+                        },
+                      },
+                    },
+                    rejected: "$rejected",
+                  },
+                },
+              ],
+            },
+          },
         ],
         total: [{ $count: "n" }],
       },
