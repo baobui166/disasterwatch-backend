@@ -1,5 +1,4 @@
 import myLogger from "../logger/myLogger.log.ts";
-import { ReasonPhrases, StatusCodes } from "../utils/httpStatusCode.ts";
 
 export class ErrorResponse extends Error {
   status: number;
@@ -9,9 +8,6 @@ export class ErrorResponse extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
-
-    // myLogger's second arg is a context string, or a
-    // [context, req, metadata] array -- NOT a plain object.
     myLogger.error(this.message, this.constructor.name);
   }
 
@@ -30,57 +26,32 @@ export class ErrorResponse extends Error {
   }
 }
 
-export class ConflictRequestError extends ErrorResponse {
-  constructor(
-    message: string = ReasonPhrases.CONFLICT,
-    statusCode: number = StatusCodes.CONFLICT,
-  ) {
-    super(message, statusCode);
-  }
-}
-
 export class BadRequestError extends ErrorResponse {
-  constructor(
-    message: string = ReasonPhrases.BAD_REQUEST,
-    statusCode: number = StatusCodes.BAD_REQUEST,
-  ) {
-    super(message, statusCode);
+  constructor(message = "Bad Request") {
+    super(message, 400);
   }
 }
 
 export class AuthFailureError extends ErrorResponse {
-  constructor(
-    message: string = ReasonPhrases.UNAUTHORIZED,
-    statusCode: number = StatusCodes.UNAUTHORIZED,
-  ) {
-    super(message, statusCode);
-  }
-}
-
-export class NotFoundError extends ErrorResponse {
-  constructor(
-    message: string = ReasonPhrases.NOT_FOUND,
-    statusCode: number = StatusCodes.NOT_FOUND,
-  ) {
-    super(message, statusCode);
+  constructor(message = "Unauthorized") {
+    super(message, 401);
   }
 }
 
 export class ForbiddenError extends ErrorResponse {
-  constructor(
-    message: string = ReasonPhrases.FORBIDDEN,
-    statusCode: number = StatusCodes.FORBIDDEN,
-  ) {
-    super(message, statusCode);
+  constructor(message = "Forbidden") {
+    super(message, 403);
   }
 }
 
-// error redis
-export class RedisErrorResponse extends ErrorResponse {
-  constructor(
-    message: string = ReasonPhrases.INTERNAL_SERVER_ERROR,
-    statusCode: number = StatusCodes.INTERNAL_SERVER_ERROR,
-  ) {
-    super(message, statusCode);
+export class NotFoundError extends ErrorResponse {
+  constructor(message = "Not Found") {
+    super(message, 404);
+  }
+}
+
+export class ConflictRequestError extends ErrorResponse {
+  constructor(message = "Conflict") {
+    super(message, 409);
   }
 }

@@ -1,4 +1,5 @@
 import { model, Schema, type Types } from "mongoose";
+import { type GeoPoint, pointSchema } from "./geoPoint.ts";
 
 const DOCUMENT_NAME = "DisasterEvent";
 const COLLECTION_NAME = "DisasterEvents";
@@ -34,7 +35,7 @@ export interface NormalizedEvent {
   description?: string;
   country?: string;
   severity?: { value: number; unit: string; text?: string };
-  location: { type: "Point"; coordinates: [number, number] };
+  location: GeoPoint;
   // undefined: keep the zones already stored (not fetched this time).
   zones?: Zone[];
   startedAt: Date;
@@ -77,10 +78,7 @@ const disasterEventSchema = new Schema(
       type: new Schema({ value: Number, unit: String, text: String }, { _id: false }),
       default: undefined,
     },
-    location: {
-      type: { type: String, enum: ["Point"], required: true },
-      coordinates: { type: [Number], required: true },
-    },
+    location: { type: pointSchema, required: true },
     zones: { type: [zoneSchema], default: [] },
     startedAt: { type: Date, required: true },
     endedAt: Date,

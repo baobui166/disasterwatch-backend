@@ -6,7 +6,7 @@ import type { TeamDoc } from "../model/team.model.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
 import teamRepo, { type CoveringTeam, type TeamChanges } from "../repositories/team.repository.ts";
 import { type TeamDto, toTeamDto } from "./helpRequest.dto.ts";
-import type { LatLng } from "./helpRequest.service.ts";
+import { type LatLng, toPoint } from "../model/geoPoint.ts";
 
 export interface TeamInput {
   name: string;
@@ -62,8 +62,6 @@ const list = async () => {
   const [teams, openCounts] = await Promise.all([teamRepo.list(), helpRequestRepo.countOpenByTeam()]);
   return teams.map((team) => toTeamDto(team, openCounts.get(String(team._id)) ?? 0));
 };
-
-const toPoint = ({ lat, lng }: LatLng) => ({ type: "Point" as const, coordinates: [lng, lat] as [number, number] });
 
 const create = async (adminId: string, input: TeamInput) =>
   toTeamDto(

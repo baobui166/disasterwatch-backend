@@ -1,7 +1,7 @@
 import { type ClientSession, Types } from "mongoose";
+import type { GeoPoint } from "../model/geoPoint.ts";
 import HelpRequestModel, {
   CLOSED_STATUSES,
-  type GeoPoint,
   type HelpCategory,
   type HelpRequestDoc,
   OPEN_STATUSES,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isObjectId } from "../helper/objectId.ts";
+import { objectId } from "./fields.ts";
 import { ALERT_LEVELS, EVENT_TYPES } from "../model/disasterEvent.model.ts";
 import type { EventListFilter } from "../repositories/disasterEvent.repository.ts";
 
@@ -61,5 +61,5 @@ export const listEventsQuery = z
   });
 
 export const eventIdParams = z.object({
-  id: z.string().refine(isObjectId, { message: "Invalid event id" }),
+  id: objectId("event"),
 });

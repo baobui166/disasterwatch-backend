@@ -2,12 +2,8 @@ import { Types } from "mongoose";
 import { MAX_OPEN_REQUESTS_PER_USER } from "../config/helpRequest.config.ts";
 import ERROR_CODES from "../core/error.codes.ts";
 import { ConflictRequestError, ForbiddenError, NotFoundError } from "../core/error.response.ts";
-import type {
-  GeoPoint,
-  HelpCategory,
-  HelpRequestDoc,
-  Urgency,
-} from "../model/helpRequest.model.ts";
+import { type GeoPoint, type LatLng, toPoint } from "../model/geoPoint.ts";
+import type { HelpCategory, HelpRequestDoc, Urgency } from "../model/helpRequest.model.ts";
 import { isDuplicateKey } from "../helper/duplicateKey.ts";
 import { withTransaction } from "../helper/withTransaction.ts";
 import helpRequestRepo from "../repositories/helpRequest.repository.ts";
@@ -17,11 +13,6 @@ import { toHelpRequestDto } from "./helpRequest.dto.ts";
 
 const MAX_LISTED = 100;
 const METERS_PER_DEGREE = 111_320;
-
-export interface LatLng {
-  lat: number;
-  lng: number;
-}
 
 export interface NewRequestInput {
   category: HelpCategory;
@@ -46,8 +37,6 @@ export function acceptQueuedAt(queuedAt: Date | undefined, now: Date): Date | nu
   const waited = now.getTime() - queuedAt.getTime();
   return waited >= QUEUED_AT_MIN_MS && waited <= QUEUED_AT_MAX_MS ? queuedAt : null;
 }
-
-const toPoint = ({ lat, lng }: LatLng): GeoPoint => ({ type: "Point", coordinates: [lng, lat] });
 
 // The place shown to people who may not see the real one (project-spec C9):
 // 300-500 m away in a random direction. Worked out once and stored: a new

@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
-import type { GeoPoint, HelpCategory } from "../model/helpRequest.model.ts";
+import type { GeoPoint } from "../model/geoPoint.ts";
+import type { HelpCategory } from "../model/helpRequest.model.ts";
 import TeamModel, { TEAM_RADIUS_KM, type TeamDoc } from "../model/team.model.ts";
 
 export type NewTeam = Omit<TeamDoc, "_id" | "createdAt" | "updatedAt">;
