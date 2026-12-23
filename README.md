@@ -25,7 +25,7 @@ When a storm, flood or earthquake hits, information is scattered across many pla
 - Map of earthquakes, storms, floods, wildfires, volcanoes and droughts from USGS and GDACS, updated automatically when new events arrive.
 - Filter by type, alert level and time range; a list of events near your location.
 - Send a request for help (food, evacuation, medical) with your location, follow its status in real time, and see which team is coming.
-- Emergency numbers 113 · 114 · 115 and the NCHMF link are always on screen.
+- Emergency numbers 113 · 114 · 115 and the NCHMF link on the map, the help request form and the sign-in pages.
 
 **Coordinators** (admin accounts):
 - Request queue ordered by urgency, on a map, updated instantly.
