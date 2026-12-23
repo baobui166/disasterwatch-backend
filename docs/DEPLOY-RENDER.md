@@ -85,7 +85,7 @@ Nếu bước 2 cho số nối tiếp, tăng `TRUST_PROXY` lên `2` ở tab **En
 
 ## Cập nhật
 
-- **Đổi code backend:** push lên `main`, Render tự build và deploy lại.
+- **Đổi code backend:** push lên `main`, Render đợi CI trên GitHub chạy xong. CI xanh thì Render tự build và deploy lại; CI đỏ thì Render bỏ qua commit đó, bản đang chạy giữ nguyên (`autoDeployTrigger: checksPass` trong `render.yaml`).
 - **Đổi code frontend:** push lên `main` của repo frontend, rồi trên Render bấm **Manual Deploy → Deploy latest commit**. Render không tự biết repo frontend thay đổi. Muốn tự động thì lấy **Deploy Hook** trong **Settings** của service và gọi nó từ GitHub Actions của repo frontend.
 - Người đang mở trang sẽ thấy "Có bản mới" và nút Tải lại.
 
