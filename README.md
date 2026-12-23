@@ -2,45 +2,45 @@
 
 [![CI](https://github.com/baobui166/disasterwatch-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/baobui166/disasterwatch-backend/actions/workflows/ci.yml)
 
-Bản đồ cảnh báo thiên tai và kêu gọi cứu trợ theo thời gian thực cho Việt Nam và Đông Nam Á.
+Real-time disaster alerts and relief requests on one map, for Vietnam and Southeast Asia.
 
-Khi bão, lũ hay động đất xảy ra, thông tin thường nằm rải rác ở nhiều nơi, còn lời kêu cứu thì trôi đi trên mạng xã hội, khó biết ai đã được giúp và ai chưa. DisasterWatch gom hai việc đó về một chỗ.
+When a storm, flood or earthquake hits, information is scattered across many places, and calls for help drift past on social media, so it is hard to tell who has been helped and who has not. DisasterWatch brings both into one place.
 
-**Xem thiên tai đang diễn ra.** Ai mở trang cũng thấy ngay bản đồ, không cần tài khoản. Dữ liệu động đất, bão, lũ lụt, cháy rừng, núi lửa và hạn hán được lấy tự động từ USGS và GDACS, tô màu theo mức cảnh báo, và hiện lên bản đồ ngay khi có sự kiện mới, không phải tải lại trang. Mỗi sự kiện ghi rõ nguồn và thời điểm cập nhật.
+**See disasters as they happen.** Anyone who opens the site sees the map right away, no account needed. Earthquakes, storms, floods, wildfires, volcanoes and droughts are pulled automatically from USGS and GDACS, colored by alert level, and appear on the map as soon as a new event comes in, without reloading the page. Every event shows its source and when it was last updated.
 
-**Gửi yêu cầu cứu trợ.** Người cần giúp (hoặc người gửi hộ) đăng ký tài khoản, chọn loại hỗ trợ (lương thực, sơ tán, y tế), mức khẩn cấp và vị trí trên bản đồ. Trạng thái yêu cầu được cập nhật trực tiếp: đã xác minh, đội nào đang đến, số điện thoại của đội trưởng. Vị trí công khai được làm lệch vài trăm mét và số điện thoại không lộ ra ngoài, để giữ an toàn cho người gửi.
+**Ask for help.** People who need help (or someone asking on their behalf) sign up, choose the kind of help (food, evacuation, medical), how urgent it is and where they are on the map. The request's status updates live: verified, which team is on the way, the team leader's phone number. The public location is shifted by a few hundred meters and the phone number is never shown publicly, to keep the sender safe.
 
-**Điều phối cứu trợ.** Điều phối viên thấy yêu cầu mới ngay khi nó được gửi, xếp theo mức khẩn cấp và thời gian chờ. Họ gọi xác minh, loại bỏ yêu cầu trùng hoặc sai, rồi giao cho đội cứu trợ gần nhất đang rảnh. Hệ thống tự đề xuất đội dựa trên vùng phủ và loại nhu cầu, và không cho một đội nhận hai việc cùng lúc.
+**Coordinate relief.** Coordinators see a new request the moment it is sent, ordered by urgency and waiting time. They call to verify it, drop duplicates and false reports, then assign it to the nearest available team. The system suggests a team based on its coverage area and the type of need, and never lets one team take two jobs at once.
 
-> DisasterWatch chỉ để tham khảo, không thay thế các số khẩn cấp **113** (Công an), **114** (Cứu hoả), **115** (Cấp cứu). Thông tin chính thức xem tại [nchmf.gov.vn](https://nchmf.gov.vn).
-
-<p align="center">
-  <img src="docs/images/map-desktop.png" alt="Bản đồ thiên tai trên máy tính" width="77.6%">
-  <img src="docs/images/map-mobile.png" alt="Bản đồ thiên tai trên điện thoại" width="21.4%">
-</p>
-
-## Tính năng
-
-**Người dân** (không cần đăng nhập để xem):
-- Bản đồ động đất, bão, lũ lụt, cháy rừng, núi lửa, hạn hán từ USGS và GDACS, tự cập nhật khi có sự kiện mới.
-- Lọc theo loại, mức cảnh báo, khoảng thời gian; danh sách sự kiện gần vị trí của mình.
-- Gửi yêu cầu hỗ trợ (lương thực, sơ tán, y tế) kèm vị trí, theo dõi trạng thái realtime, biết đội nào đang đến.
-- Số khẩn cấp 113 · 114 · 115 và link NCHMF luôn hiển thị.
-
-**Điều phối viên** (tài khoản admin):
-- Hàng chờ yêu cầu theo mức khẩn cấp, trên bản đồ, cập nhật tức thì.
-- Xác minh, từ chối (có lý do), giao cho đội cứu trợ gần nhất đang rảnh.
-- Quản lý đội cứu trợ, khoá tài khoản spam, trang thống kê.
+> DisasterWatch is for reference only and does not replace the emergency numbers **113** (Police), **114** (Fire), **115** (Ambulance). For official information, see [nchmf.gov.vn](https://nchmf.gov.vn), Vietnam's national weather forecasting center.
 
 <p align="center">
-  <img src="docs/images/admin-dispatch.png" alt="Bảng điều phối yêu cầu hỗ trợ" width="100%">
+  <img src="docs/images/map-desktop.png" alt="Disaster map on a computer" width="77.6%">
+  <img src="docs/images/map-mobile.png" alt="Disaster map on a phone" width="21.4%">
 </p>
 
-## Kiến trúc
+## Features
+
+**Citizens** (no sign-in needed to view):
+- Map of earthquakes, storms, floods, wildfires, volcanoes and droughts from USGS and GDACS, updated automatically when new events arrive.
+- Filter by type, alert level and time range; a list of events near your location.
+- Send a request for help (food, evacuation, medical) with your location, follow its status in real time, and see which team is coming.
+- Emergency numbers 113 · 114 · 115 and the NCHMF link are always on screen.
+
+**Coordinators** (admin accounts):
+- Request queue ordered by urgency, on a map, updated instantly.
+- Verify, reject (with a reason), and assign to the nearest available team.
+- Manage relief teams, block spam accounts, statistics page.
+
+<p align="center">
+  <img src="docs/images/admin-dispatch.png" alt="Dispatch board for help requests" width="100%">
+</p>
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  browser["Trình duyệt<br/>người dân · điều phối viên"]
+  browser["Browser<br/>citizens · coordinators"]
 
   subgraph compose["docker compose"]
     direction TB
@@ -51,38 +51,36 @@ flowchart LR
     api --> db
   end
 
-  subgraph ext["Bên ngoài"]
+  subgraph ext["External"]
     direction TB
-    usgs["USGS<br/>động đất"]
-    gdacs["GDACS<br/>bão, lũ, cháy rừng…"]
-    esri["Esri<br/>bản đồ nền"]
+    usgs["USGS<br/>earthquakes"]
+    gdacs["GDACS<br/>storms, floods, wildfires…"]
+    esri["Esri<br/>basemap"]
   end
 
-  browser -- "trang · API · realtime" --> web
-  api -- "đồng bộ theo chu kỳ" --> usgs
+  browser -- "page · API · realtime" --> web
+  api -- "scheduled sync" --> usgs
   api --> gdacs
-  browser -. "ô bản đồ" .-> esri
+  browser -. "map tiles" .-> esri
 ```
 
-- **Một địa chỉ cho trình duyệt:** nginx phục vụ trang và chuyển `/api` cùng `/socket.io` sang backend, nên cookie đăng nhập (httpOnly, `SameSite=strict`) chạy mà không cần cấu hình CORS.
-- **Realtime:** sự kiện thiên tai mới, yêu cầu mới và mọi thay đổi trạng thái được đẩy qua Socket.IO tới đúng người: mọi người (sự kiện), người gửi (yêu cầu của họ), các admin (hàng chờ).
-- **Replica set:** MongoDB phải là replica set vì API dùng transaction. Docker dựng sẵn một replica set một node; production dùng MongoDB Atlas.
+- **One address for the browser:** nginx serves the page and passes `/api` and `/socket.io` to the backend, so the sign-in cookies (httpOnly, `SameSite=strict`) work without any CORS setup.
+- **Realtime:** new disaster events, new requests and every status change are pushed over Socket.IO to the right people: everyone (events), the sender (their own requests), the admins (the queue).
+- **Replica set:** MongoDB must be a replica set because the API uses transactions. Docker sets up a single-node replica set; production uses MongoDB Atlas.
 
-## Đồng bộ dữ liệu thiên tai
+## Disaster data sync
 
-Khi server chạy và đã kết nối được MongoDB, nó tự lấy dữ liệu về theo chu kỳ:
+Once the server is running and connected to MongoDB, it fetches data on a schedule:
 
-- **USGS:** động đất từ 4.0 độ trở lên.
-- **GDACS:** bão, lũ, núi lửa, cháy rừng, hạn hán. Bỏ động đất của GDACS, vì GDACS cũng lấy chúng từ USGS.
+- **USGS:** earthquakes of magnitude 4.0 and above.
+- **GDACS:** storms, floods, volcanoes, wildfires, droughts. GDACS earthquakes are skipped, because GDACS takes them from USGS too.
 
-Chi tiết cách hoạt động:
+How it works:
 
-- **Phạm vi:** chỉ lấy sự kiện trong vùng Đông Nam Á và Tây Thái Bình Dương (kinh độ 90 → 150, vĩ độ -12 → 30), trong 30 ngày gần nhất. Vùng này đặt trong `src/config/sync.config.ts`.
-- **Ghi dữ liệu:** mỗi sự kiện được ghi theo kiểu upsert, nên đồng bộ chạy lặp lại không tạo bản trùng.
-- **Vùng ảnh hưởng:** với bão và lũ, server tải thêm vùng ảnh hưởng của GDACS. Bão có 3 vùng gió 60/90/120 km/h, lũ có vùng bị ảnh hưởng.
-- **Khi lỗi:** hai nguồn chạy độc lập. Một nguồn lỗi chỉ ghi vào trạng thái của chính nó (xem qua `GET /api/v1/events/meta/last-sync`).
-- **Code:** nằm ở `src/services/sync/`. Bộ đồng bộ chỉ được bật trong `server.ts`, nên test không bao giờ gọi USGS hay GDACS.
+- **Area:** only events in Southeast Asia and the Western Pacific (longitude 90 → 150, latitude -12 → 30) from the last 30 days. The area is set in `src/config/sync.config.ts`.
+- **Writes:** every event is upserted, so running the sync again never creates duplicates.
+- **Affected areas:** for storms and floods, the server also downloads the GDACS affected areas: three wind zones (60/90/120 km/h) for a storm, the affected area for a flood.
 
 ---
 
-Cài đặt, chạy bằng Docker, biến môi trường, API và test: xem [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Đưa lên VPS có https: [docs/DEPLOY.md](docs/DEPLOY.md).
+Setup, running with Docker, environment variables, API and tests: see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Deploying to a VPS with https: [docs/DEPLOY.md](docs/DEPLOY.md). No VPS or domain yet: deploy for free on Render with [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md). These guides are in Vietnamese.

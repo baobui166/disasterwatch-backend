@@ -43,4 +43,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t disasterwatch-backend .
+      # The image docker-compose runs. The default (render) stage also fetches
+      # the frontend repo, and Render builds it on every deploy.
+      - run: docker build --target api -t disasterwatch-backend .

@@ -22,7 +22,10 @@ x-logging: &logging
 
 services:
   backend:
-    build: .
+    # The API alone: nginx (frontend) serves the page. See the Dockerfile.
+    build:
+      context: .
+      target: api
     env_file: .env
     environment:
       NODE_ENV: production
