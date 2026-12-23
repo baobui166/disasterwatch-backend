@@ -1,0 +1,23 @@
+# Render Blueprint: the whole app as one free web service (docs/DEPLOY-RENDER.md).
+# Render builds the Dockerfile's last stage, which serves the built frontend
+# from the API, so the page, the API and the socket share one address.
+services:
+  - type: web
+    name: disasterwatch
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      # MongoDB Atlas, with the database name before the "?". Asked for when
+      # the Blueprint is created.
+      - key: MONGODB_URI
+        sync: false
+      # Made once, when the service is created. Never change it afterwards:
+      # every password hash depends on it.
+      - key: PASSWORD_PEPPER
+        generateValue: true
+      # Render's proxy stands in front of the server.
+      - key: TRUST_PROXY
+        value: "1"
