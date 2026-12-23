@@ -8,6 +8,7 @@ import { ALLOWED_ORIGINS } from "./config/cors.config.ts";
 import { readCount } from "./config/env.ts";
 import { sanitizeBody } from "./middlewares/sanitize.middleware.ts";
 import { apiIpErrorLimiter } from "./middlewares/rateLimiter.middleware.ts";
+import { serveFrontend } from "./helper/serveFrontend.ts";
 import myLogger from "./logger/myLogger.log.ts";
 import routes from "./routes/index.ts";
 
@@ -35,7 +36,20 @@ morgan.token("result", (req, res: express.Response) => {
 morgan.token("user", (req: express.Request) => req.user?.userId ?? "-");
 
 app.use(morgan(":method :url :status :response-time ms - :result - user :user"));
-app.use(helmet());
+// Helmet's defaults, with images and fetches over https allowed: the page this
+// server can serve (FRONTEND_DIR below) shows basemap tiles from the map
+// provider, and its service worker fetches them to keep them for offline use.
+// Scripts stay limited to this server.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        "img-src": ["'self'", "data:", "https:"],
+        "connect-src": ["'self'", "https:"],
+      },
+    },
+  }),
+);
 app.use(compression());
 // How many proxies stand in front of this server, so req.ip (which the rate
 // limits count) is the visitor's address and not a proxy's: 1 is the
@@ -73,6 +87,11 @@ app.use(cookieParser());
 app.use(apiIpErrorLimiter);
 
 app.use("/api/v1", routes);
+
+// The built frontend, when this one server is the whole app (Render: the
+// image from the Dockerfile's last stage sets it). Unset in development and
+// in docker-compose, where nginx serves the page.
+if (process.env.FRONTEND_DIR) app.use(serveFrontend(process.env.FRONTEND_DIR));
 
 // handle error
 app.use((req, res, next) => {
