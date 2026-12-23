@@ -9,6 +9,8 @@ services:
     region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
+    # Deploys a push to main only once its GitHub Actions checks have passed.
+    autoDeployTrigger: checksPass
     envVars:
       # MongoDB Atlas, with the database name before the "?". Asked for when
       # the Blueprint is created.
